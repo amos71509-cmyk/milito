@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /account
+Disallow: /checkout
+Disallow: /*?*admin=
+Disallow: /*?*token=
+Disallow: /*?*orderId=
+Disallow: /*?*track=
+Disallow: /*?*checkout=
+
+Sitemap: https://milito.ng/sitemap.xml

@@ -190,12 +190,12 @@ export default function PublicTestimonialsSection({
                 {/* Footer: Customer Details & Completion Badge */}
                 <div className="mt-6 pt-4 border-t border-gray-800/80 flex items-center justify-between">
                   <div>
-                    <h4 className="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
+                    <p className="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
                       <span>{item.customerName}</span>
                       {item.isVerifiedTransaction && (
                         <CheckCircle2 className="w-3.5 h-3.5 text-milito-green" title="Verified Customer" />
                       )}
-                    </h4>
+                    </p>
                     <span className="text-[10px] sm:text-[11px] text-gray-400 flex items-center gap-1 mt-0.5">
                       <MapPin className="w-3 h-3 text-gray-500" />
                       {item.location}
@@ -306,12 +306,12 @@ export default function PublicTestimonialsSection({
             {/* Customer Details */}
             <div className="pt-3 border-t border-gray-800 flex items-center justify-between">
               <div>
-                <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
+                <p className="text-sm font-bold text-white flex items-center gap-1.5">
                   <span>{expandedTestimonial.customerName}</span>
                   {expandedTestimonial.isVerifiedTransaction && (
                     <CheckCircle2 className="w-3.5 h-3.5 text-milito-green" />
                   )}
-                </h4>
+                </p>
                 <span className="text-xs text-gray-400">{expandedTestimonial.location}</span>
               </div>
 

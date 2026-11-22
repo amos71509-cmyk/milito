@@ -1,23 +1,22 @@
 import React from "react";
-import { Home, ShoppingBag, ArrowLeftRight, ShoppingCart, User } from "lucide-react";
+import { Home, ShoppingBag, ArrowLeftRight, CreditCard, User } from "lucide-react";
 
 interface MobileBottomNavProps {
-  activeTab: "home" | "shop" | "swap" | "cart" | "profile";
-  cartCount: number;
+  activeTab: "home" | "shop" | "swap" | "easy-buy" | "cart" | "profile";
+  cartCount?: number;
   onNavigateHome: () => void;
   onNavigateShop: () => void;
   onNavigateSwap: () => void;
-  onOpenCart: () => void;
+  onNavigateEasyBuy: () => void;
   onOpenProfile: () => void;
 }
 
 export default function MobileBottomNav({
   activeTab,
-  cartCount,
   onNavigateHome,
   onNavigateShop,
   onNavigateSwap,
-  onOpenCart,
+  onNavigateEasyBuy,
   onOpenProfile,
 }: MobileBottomNavProps) {
   const navItems = [
@@ -26,35 +25,30 @@ export default function MobileBottomNav({
       label: "Home",
       icon: Home,
       onClick: onNavigateHome,
-      badge: 0,
     },
     {
       id: "shop" as const,
       label: "Shop",
       icon: ShoppingBag,
       onClick: onNavigateShop,
-      badge: 0,
     },
     {
       id: "swap" as const,
       label: "Swap",
       icon: ArrowLeftRight,
       onClick: onNavigateSwap,
-      badge: 0,
     },
     {
-      id: "cart" as const,
-      label: "Cart",
-      icon: ShoppingCart,
-      onClick: onOpenCart,
-      badge: cartCount,
+      id: "easy-buy" as const,
+      label: "Easy Buy",
+      icon: CreditCard,
+      onClick: onNavigateEasyBuy,
     },
     {
       id: "profile" as const,
       label: "Profile",
       icon: User,
       onClick: onOpenProfile,
-      badge: 0,
     },
   ];
 
@@ -82,18 +76,13 @@ export default function MobileBottomNav({
                 <span className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-1 rounded-full bg-[#00B14F]" />
               )}
 
-              {/* Icon Container with optional badge */}
+              {/* Icon Container */}
               <div className="relative flex items-center justify-center mt-1">
                 <Icon
                   className={`w-5 h-5 transition-transform duration-200 ${
                     isActive ? "stroke-[2.4] scale-110" : "stroke-[1.8]"
                   }`}
                 />
-                {item.badge > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-milito-green text-black text-[9px] font-black shadow-sm ring-1 ring-white">
-                    {item.badge > 99 ? "99+" : item.badge}
-                  </span>
-                )}
               </div>
 
               {/* Text Label */}

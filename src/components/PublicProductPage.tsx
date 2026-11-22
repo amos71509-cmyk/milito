@@ -53,6 +53,7 @@ import {
 import { getStockStatus } from "../utils/stockUtils";
 import { formatNaira, MILITO_WHATSAPP_CLEAN_NUMBER } from "../utils/whatsapp";
 import { 
+  getProductPath,
   getProductPublicUrl, 
   trackFunnelEvent, 
   copyTextToClipboard 
@@ -90,6 +91,7 @@ interface PublicProductPageProps {
     accountNumber: string;
     termsText: string;
   };
+  isLoading?: boolean;
 }
 
 export default function PublicProductPage({
@@ -107,6 +109,7 @@ export default function PublicProductPage({
   onNotifyMe,
   onOpenTracker,
   vehicleDepositSettings,
+  isLoading = false,
 }: PublicProductPageProps) {
   const { isLoggedIn, isProductLiked, toggleLikeProduct, isAuthPromptOpen, closeAuthPrompt } = useCustomerAuth();
 
@@ -414,6 +417,38 @@ export default function PublicProductPage({
   };
 
   // =========================================================================
+  // SCENARIO 0: LOADING LIVE FIRESTORE LISTING
+  // =========================================================================
+  if (!product && isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 text-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-4xl mx-auto space-y-8 animate-fadeIn">
+          <div className="flex items-center justify-between">
+            <button
+              onClick={handleBackNavigation}
+              className="flex items-center gap-2 text-xs font-bold text-gray-700 hover:text-black transition cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 text-[#00B14F]" />
+              <span>Back to Store</span>
+            </button>
+            <span className="text-[11px] font-black text-gray-400 uppercase tracking-widest">
+              MILITO TECH HOME
+            </span>
+          </div>
+
+          <div className="bg-white rounded-3xl p-8 sm:p-12 border border-gray-200 shadow-xl text-center space-y-4">
+            <div className="w-12 h-12 rounded-full border-4 border-[#00B14F]/20 border-t-[#00B14F] animate-spin mx-auto" />
+            <h1 className="text-xl sm:text-2xl font-black text-gray-950">Loading verified product details...</h1>
+            <p className="text-xs sm:text-sm text-gray-600 max-w-md mx-auto leading-relaxed">
+              Retrieving live inventory pricing, specifications, and availability.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
   // SCENARIO A: PRODUCT NOT FOUND
   // =========================================================================
   if (!product) {
@@ -437,7 +472,7 @@ export default function PublicProductPage({
             <div className="w-16 h-16 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center mx-auto text-amber-600">
               <Package className="w-8 h-8" />
             </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-gray-950">Listing not found or unavailable</h2>
+            <h1 className="text-2xl sm:text-3xl font-black text-gray-950">Listing not found or unavailable</h1>
             <p className="text-xs sm:text-sm text-gray-600 max-w-md mx-auto leading-relaxed">
               This listing is currently unavailable. Browse our verified catalog for current live inventory.
             </p>
@@ -625,7 +660,7 @@ export default function PublicProductPage({
                     <img
                       key={currentImageUrl}
                       src={resolveImageUrl(currentImageUrl, { width: 1000, brand: product.brand })}
-                      alt={`${vehicleDisplayTitle} photo ${activeImageTab + 1}`}
+                      alt={`${vehicleDisplayTitle}${product.condition ? ` (${product.condition})` : ""} — photo ${activeImageTab + 1} of ${galleryList.length}`}
                       loading="eager"
                       referrerPolicy="no-referrer"
                       onError={() => setFailedImages((prev) => ({ ...prev, [activeImageTab]: true }))}
@@ -686,7 +721,7 @@ export default function PublicProductPage({
                       >
                         <img
                           src={resolveImageUrl(img, { width: 160, brand: product.brand })}
-                          alt={`Thumbnail ${idx + 1}`}
+                          alt={`${vehicleDisplayTitle} thumbnail ${idx + 1}`}
                           className="w-full h-full object-cover"
                         />
                       </button>
@@ -787,10 +822,10 @@ export default function PublicProductPage({
                 {/* VEHICLE SPECIFICATIONS GRID */}
                 {vehicleSpecEntries.length > 0 && (
                   <div className="space-y-2.5 pt-2">
-                    <h3 className="text-xs font-extrabold text-gray-950 uppercase tracking-wider flex items-center gap-1.5">
+                    <h2 className="text-xs font-extrabold text-gray-950 uppercase tracking-wider flex items-center gap-1.5">
                       <Info className="w-4 h-4 text-[#00B14F]" />
                       <span>Vehicle Specifications</span>
-                    </h3>
+                    </h2>
 
                     <div className="grid grid-cols-2 sm:grid-cols-2 gap-2.5 bg-gray-50 p-3.5 sm:p-4 rounded-2xl border border-gray-200">
                       {vehicleSpecEntries.map((spec, idx) => (
@@ -814,10 +849,10 @@ export default function PublicProductPage({
                 {/* VEHICLE FEATURES (If present on vehicle) */}
                 {featuresList.length > 0 && (
                   <div className="space-y-2 pt-1">
-                    <h3 className="text-xs font-extrabold text-gray-950 uppercase tracking-wider flex items-center gap-1.5">
+                    <h2 className="text-xs font-extrabold text-gray-950 uppercase tracking-wider flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 text-[#00B14F]" />
                       <span>Features &amp; Equipment</span>
-                    </h3>
+                    </h2>
                     <div className="flex flex-wrap gap-2 bg-gray-50 p-3.5 rounded-2xl border border-gray-200">
                       {featuresList.map((feature, idx) => (
                         <span
@@ -835,9 +870,9 @@ export default function PublicProductPage({
                 {/* VEHICLE DESCRIPTION (If present on vehicle) */}
                 {product.description && (
                   <div className="space-y-1.5 pt-1">
-                    <h3 className="text-xs font-extrabold text-gray-950 uppercase tracking-wider">
+                    <h2 className="text-xs font-extrabold text-gray-950 uppercase tracking-wider">
                       Vehicle Overview
-                    </h3>
+                    </h2>
                     <div className="p-3.5 sm:p-4 rounded-2xl bg-gray-50 border border-gray-200 text-xs sm:text-sm text-gray-700 leading-relaxed">
                       {product.description}
                     </div>
@@ -852,34 +887,46 @@ export default function PublicProductPage({
             <div className="space-y-4 pt-2">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base sm:text-lg font-black text-gray-950">More Available Vehicles</h3>
+                  <h2 className="text-base sm:text-lg font-black text-gray-950">More Available Vehicles</h2>
                   <p className="text-xs text-gray-500">Click any vehicle card to inspect full specifications</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={onNavigateStore}
-                  className="text-xs font-bold text-[#00B14F] hover:underline cursor-pointer"
+                <a
+                  href="/?view=vehicles"
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                      e.preventDefault();
+                      onNavigateStore();
+                    }
+                  }}
+                  className="text-xs font-bold text-[#00B14F] hover:underline cursor-pointer no-underline"
                 >
                   View All Vehicles &rarr;
-                </button>
+                </a>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
                 {similarProducts.map((p) => {
                   const pImgs = extractProductOriginalImages(p);
                   const pImg = pImgs.length > 0 ? pImgs[0] : "";
+                  const pTitle = `${p.year ? `${p.year} ` : ""}${p.brand} ${p.name}`;
 
                   return (
-                    <div
+                    <a
                       key={p.id}
-                      onClick={() => onSelectProduct(p)}
-                      className="bg-white rounded-xl sm:rounded-2xl border border-gray-200 overflow-hidden shadow-2xs hover:shadow-md transition-all cursor-pointer group flex flex-col"
+                      href={getProductPath(p)}
+                      onClick={(e) => {
+                        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                          e.preventDefault();
+                          onSelectProduct(p);
+                        }
+                      }}
+                      className="bg-white rounded-xl sm:rounded-2xl border border-gray-200 overflow-hidden shadow-2xs hover:shadow-md transition-all cursor-pointer group flex flex-col no-underline text-inherit"
                     >
                       <div className="w-full aspect-square bg-gray-100 overflow-hidden relative flex items-center justify-center">
                         {pImg ? (
                           <img
                             src={resolveImageUrl(pImg, { width: 320, brand: p.brand })}
-                            alt={p.name}
+                            alt={pTitle}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                           />
                         ) : (
@@ -893,15 +940,15 @@ export default function PublicProductPage({
                           <span className="text-[8.5px] sm:text-[10px] font-extrabold text-[#00B14F] uppercase block">
                             {p.year ? `${p.year} • ` : ""}{p.brand}
                           </span>
-                          <h4 className="text-[11px] sm:text-xs font-bold text-gray-900 truncate mt-0.5">
+                          <h3 className="text-[11px] sm:text-xs font-bold text-gray-900 truncate mt-0.5">
                             {p.name}
-                          </h4>
+                          </h3>
                         </div>
                         <p className="text-xs sm:text-sm font-black text-gray-950 font-mono mt-1">
                           {formatNaira(p.price)}
                         </p>
                       </div>
-                    </div>
+                    </a>
                   );
                 })}
               </div>
@@ -1362,7 +1409,7 @@ export default function PublicProductPage({
                   <img
                     key={currentImageUrl}
                     src={resolveImageUrl(currentImageUrl, { width: 900, brand: product.brand })}
-                    alt={`${product.name} image ${activeImageTab + 1}`}
+                    alt={`${product.brand} ${product.name} (${product.condition}) — view ${activeImageTab + 1}`}
                     loading="eager"
                     referrerPolicy="no-referrer"
                     onError={() => setFailedImages((prev) => ({ ...prev, [activeImageTab]: true }))}
@@ -1426,7 +1473,7 @@ export default function PublicProductPage({
                     >
                       <img
                         src={resolveImageUrl(img, { width: 120, brand: product.brand })}
-                        alt={`Thumbnail ${idx + 1}`}
+                        alt={`${product.brand} ${product.name} thumbnail ${idx + 1}`}
                         className="max-h-full max-w-full object-contain"
                       />
                     </button>
@@ -1438,9 +1485,9 @@ export default function PublicProductPage({
               <div className="mt-4 sm:mt-6 p-3.5 sm:p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 flex items-start gap-3 w-full shadow-2xs">
                 <Zap className="w-5 h-5 text-[#00B14F] shrink-0 mt-0.5" />
                 <div>
-                  <h5 className="text-xs font-bold text-gray-900 uppercase tracking-wider">
+                  <h2 className="text-xs font-bold text-gray-900 uppercase tracking-wider">
                     MILITO 35-Point QC Verified
-                  </h5>
+                  </h2>
                   <p className="text-[11px] text-gray-650 mt-0.5 leading-relaxed">
                     {product.condition === "Brand New"
                       ? "Factory sealed authentic hardware with verified manufacturer warranty."
@@ -1598,10 +1645,10 @@ export default function PublicProductPage({
 
               {/* Technical Specifications Matrix (Strictly from existing stored data) */}
               <div className="space-y-2">
-                <span className="text-xs font-extrabold text-gray-950 uppercase tracking-wider flex items-center gap-1.5">
+                <h2 className="text-xs font-extrabold text-gray-950 uppercase tracking-wider flex items-center gap-1.5">
                   <Info className="w-4 h-4 text-[#00B14F]" />
                   <span>Device Specifications</span>
-                </span>
+                </h2>
 
                 <div className="grid grid-cols-2 gap-2 text-xs bg-gray-50 p-3 sm:p-4 rounded-2xl border border-gray-200">
                   {/* Brand & Model */}
@@ -1879,16 +1926,21 @@ export default function PublicProductPage({
           <div className="space-y-4 pt-2">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base sm:text-lg font-black text-gray-950">Similar Verified Devices</h3>
+                <h2 className="text-base sm:text-lg font-black text-gray-950">Similar Verified Devices</h2>
                 <p className="text-xs text-gray-500">More genuine {product.brand} inventory available</p>
               </div>
-              <button
-                type="button"
-                onClick={onNavigateStore}
-                className="text-xs font-bold text-[#00B14F] hover:underline"
+              <a
+                href="/?view=store"
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    onNavigateStore();
+                  }
+                }}
+                className="text-xs font-bold text-[#00B14F] hover:underline no-underline"
               >
                 View All &rarr;
-              </button>
+              </a>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
@@ -1897,16 +1949,22 @@ export default function PublicProductPage({
                 const pImg = pImgs.length > 0 ? pImgs[0] : "";
 
                 return (
-                  <div
+                  <a
                     key={p.id}
-                    onClick={() => onSelectProduct(p)}
-                    className="bg-white rounded-xl sm:rounded-2xl border border-gray-200 overflow-hidden shadow-2xs hover:shadow-md transition-all cursor-pointer group flex flex-col"
+                    href={getProductPath(p)}
+                    onClick={(e) => {
+                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                        e.preventDefault();
+                        onSelectProduct(p);
+                      }
+                    }}
+                    className="bg-white rounded-xl sm:rounded-2xl border border-gray-200 overflow-hidden shadow-2xs hover:shadow-md transition-all cursor-pointer group flex flex-col no-underline text-inherit"
                   >
                     <div className="w-full aspect-square bg-gray-100 overflow-hidden relative flex items-center justify-center">
                       {pImg ? (
                         <img
                           src={resolveImageUrl(pImg, { width: 300, brand: p.brand })}
-                          alt={p.name}
+                          alt={`${p.brand} ${p.name} (${p.condition})`}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                         />
                       ) : (
@@ -1918,11 +1976,11 @@ export default function PublicProductPage({
                     <div className="p-2.5 sm:p-3 flex flex-col flex-1 justify-between">
                       <div>
                         <span className="text-[8.5px] sm:text-[10px] font-extrabold text-[#00B14F] uppercase block">{p.brand}</span>
-                        <h4 className="text-[11px] sm:text-xs font-bold text-gray-900 truncate mt-0.5">{p.name}</h4>
+                        <h3 className="text-[11px] sm:text-xs font-bold text-gray-900 truncate mt-0.5">{p.name}</h3>
                       </div>
                       <p className="text-xs sm:text-sm font-black text-gray-950 font-mono mt-1">{formatNaira(p.price)}</p>
                     </div>
-                  </div>
+                  </a>
                 );
               })}
             </div>

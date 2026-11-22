@@ -283,6 +283,9 @@ export default function StorePage({
 
   return (
     <div className="min-h-screen bg-gray-50/60 text-[#0F172A]">
+      <h1 className="sr-only">
+        MILITO TECH HOME Store — Verified Brand New &amp; UK Used Smartphones, iPads &amp; Smartwatches
+      </h1>
       {/* STICKY SHOPPING NAVIGATION TOOLBAR */}
       <div className="sticky top-16 sm:top-20 z-30 bg-white/95 backdrop-blur-md border-b border-gray-200/90 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.06)] transition-all duration-200 w-full">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 space-y-2 sm:space-y-2.5">
@@ -572,9 +575,9 @@ export default function StorePage({
               
               {/* Condition */}
               <div>
-                <h4 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2.5 text-[11px]">
+                <h2 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2.5 text-[11px]">
                   Condition
-                </h4>
+                </h2>
                 <div className="space-y-2">
                   {["All", "Brand New", "Premium UK Used"].map((cond) => (
                     <label key={cond} className="flex items-center gap-2 font-semibold text-gray-700 hover:text-black cursor-pointer select-none">
@@ -593,9 +596,9 @@ export default function StorePage({
 
               {/* Price Range */}
               <div>
-                <h4 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2.5 text-[11px]">
+                <h2 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2.5 text-[11px]">
                   Price Range
-                </h4>
+                </h2>
                 <div className="space-y-2">
                   {[
                     { label: "Show All Prices", id: "All" },
@@ -620,9 +623,9 @@ export default function StorePage({
 
               {/* Storage */}
               <div>
-                <h4 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2.5 text-[11px]">
+                <h2 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2.5 text-[11px]">
                   Storage Capacity
-                </h4>
+                </h2>
                 <div className="grid grid-cols-3 gap-1.5">
                   {["All", "64GB", "128GB", "256GB", "512GB", "1TB"].map((st) => (
                     <button
@@ -643,9 +646,9 @@ export default function StorePage({
 
               {/* Availability */}
               <div>
-                <h4 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2.5 text-[11px]">
+                <h2 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2.5 text-[11px]">
                   Stock Availability
-                </h4>
+                </h2>
                 <div className="space-y-2">
                   {[
                     { label: "All Items", id: "All" },
@@ -669,9 +672,9 @@ export default function StorePage({
 
               {/* Battery Health */}
               <div>
-                <h4 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2.5 text-[11px]">
+                <h2 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2.5 text-[11px]">
                   Battery Health
-                </h4>
+                </h2>
                 <div className="space-y-2">
                   {[
                     { label: "Show All", id: "All" },
@@ -738,9 +741,9 @@ export default function StorePage({
                   <Search className="w-7 h-7 text-gray-400" />
                 </div>
                 
-                <h3 className="text-xl font-extrabold text-[#0F172A]">
+                <h2 className="text-xl font-extrabold text-[#0F172A]">
                   No devices found
-                </h3>
+                </h2>
                 
                 <p className="text-xs sm:text-sm text-gray-500 mt-2 max-w-md mx-auto leading-relaxed">
                   Try another model, brand or search term.

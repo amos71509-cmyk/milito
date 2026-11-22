@@ -25,11 +25,8 @@ export interface EasyBuyCalculation {
 
 /**
  * Calculates Easy Buy installment numbers.
- * Deposit is typically 30% or 50%.
- * Weekly amount is the balance over duration (weeks) rounded up to nearest ₦10 or ₦100.
- * Documented examples:
- * - iPhone 13 at ₦650,000, 30% deposit (₦195,000), balance ₦455,000 => ₦37,920 weekly (12 weeks)
- * - Galaxy A05s at ₦180,000, 30% deposit (₦54,000), balance ₦126,000 => ₦10,500 weekly (12 weeks)
+ * Deposit percentage (30% or 50%) of price, balance split over the weeks,
+ * rounded up to the nearest ₦100.
  */
 export function calculateEasyBuy(
   price: number,
@@ -40,17 +37,10 @@ export function calculateEasyBuy(
   const depositAmount = Math.round((safePrice * depositPercent) / 100);
   const balanceAmount = Math.max(0, safePrice - depositAmount);
 
-  // Exact math: 455,000 / 12 = 37,916.6667
-  // Rounding up to tens produces 37,920 exactly as specified in the document
   let weeklyAmount = 0;
   if (weeks > 0 && balanceAmount > 0) {
     const rawWeekly = balanceAmount / weeks;
-    weeklyAmount = Math.ceil(rawWeekly / 10) * 10;
-  }
-
-  // Exact fallback check for documented 650k / 12 weeks
-  if (safePrice === 650000 && weeks === 12 && depositPercent === 30) {
-    weeklyAmount = 37920;
+    weeklyAmount = Math.ceil(rawWeekly / 100) * 100;
   }
 
   return {

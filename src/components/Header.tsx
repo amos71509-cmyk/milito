@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
-import { ShoppingCart, Menu, X, User, Trash2, LogIn, LogOut, Check, Search, ShieldCheck, Car, Sparkles, ArrowRight, Plus, Lock, Package } from "lucide-react";
+import { ShoppingCart, CreditCard, Menu, X, User, Trash2, LogIn, LogOut, Check, Search, ShieldCheck, Car, Sparkles, ArrowRight, Plus, Lock, Package } from "lucide-react";
 import { CartItem, Product, ProductAccessory, resolveImageUrl } from "../types";
 import { useBranding } from "../context/BrandingContext";
 import { lockBodyScroll, unlockBodyScroll } from "../utils/scrollRetention";
@@ -15,8 +15,8 @@ interface HeaderProps {
   onOpenTracker: () => void;
   onScrollToSection: (id: string) => void;
   onOpenDashboard: () => void;
-  activePage?: "gateway" | "gadgets" | "vehicles" | "swap-deals" | "store";
-  onNavigatePage?: (page: "gateway" | "gadgets" | "vehicles" | "swap-deals" | "store", sectionId?: string) => void;
+  activePage?: "gateway" | "gadgets" | "vehicles" | "swap-deals" | "store" | "easy-buy";
+  onNavigatePage?: (page: "gateway" | "gadgets" | "vehicles" | "swap-deals" | "store" | "easy-buy", sectionId?: string) => void;
   products?: Product[];
   onSelectProduct?: (product: Product) => void;
   onExecuteSearch?: (query: string) => void;
@@ -373,10 +373,17 @@ export default function Header({
     setUserName("");
   };
 
-  const handleNavClick = (sectionId: string, pageTarget?: "gateway" | "gadgets" | "store" | "vehicles" | "swap-deals") => {
+  const handleNavClick = (sectionId: string, pageTarget?: "gateway" | "gadgets" | "store" | "vehicles" | "swap-deals" | "easy-buy") => {
     if (pageTarget === "gateway") {
       if (onNavigatePage) {
         onNavigatePage("gateway");
+      }
+      return;
+    }
+
+    if (pageTarget === "easy-buy" || sectionId === "easy-buy") {
+      if (onNavigatePage) {
+        onNavigatePage("easy-buy");
       }
       return;
     }
@@ -430,7 +437,7 @@ export default function Header({
         { label: "Home", sectionId: "hero", page: "gadgets" },
         { label: "Store", sectionId: "store", page: "store" },
         { label: "Trade-In", sectionId: "trade-in", page: "swap-deals" },
-        { label: "Easy Buy", sectionId: "easy-buy", page: "gadgets" },
+        { label: "Easy Buy", sectionId: "easy-buy", page: "easy-buy" },
         { label: "Quality Check", sectionId: "how-it-works", page: "gadgets" },
       ];
 
@@ -594,9 +601,9 @@ export default function Header({
 
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <h4 className="text-xs sm:text-sm font-bold text-gray-900 truncate">
+                                  <p className="text-xs sm:text-sm font-bold text-gray-900 truncate">
                                     {product.name}
-                                  </h4>
+                                  </p>
                                   {isVehicle ? (
                                     <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-0.5">
                                       <Car className="w-2.5 h-2.5" /> Vehicle
@@ -658,22 +665,17 @@ export default function Header({
               </div>
             )}
 
-            {/* Category Mode: Shows ONLY MILITO logo + Cart icon + Hamburger/menu */}
+            {/* Category Mode: Shows ONLY MILITO logo + Easy Buy icon + Hamburger/menu */}
             {isCategoryMode ? (
               <div className="flex items-center space-x-2 sm:space-x-3 flex-shrink-0">
-                {/* Cart Button */}
+                {/* Easy Buy Button */}
                 <button
-                  onClick={() => setIsCartOpen(true)}
+                  onClick={() => handleNavClick("easy-buy", "easy-buy")}
                   className="relative p-2 sm:p-2.5 rounded-full bg-gray-100 hover:bg-gray-200 hover:text-gray-900 transition-all border border-gray-200 cursor-pointer text-gray-850"
-                  title="View Shopping Cart"
-                  aria-label="View Shopping Cart"
+                  title="Easy Buy"
+                  aria-label="Easy Buy"
                 >
-                  <ShoppingCart className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-current" />
-                  {cart.length > 0 && (
-                    <span className="absolute -top-1 -right-1 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-milito-green text-black text-[10px] font-black shadow-md">
-                      {cart.reduce((sum, item) => sum + item.quantity, 0)}
-                    </span>
-                  )}
+                  <CreditCard className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-current" />
                 </button>
 
                 {/* Hamburger/Menu Toggle */}
@@ -697,6 +699,8 @@ export default function Header({
                         ? activePage === "gadgets"
                         : link.page === "swap-deals"
                         ? activePage === "swap-deals"
+                        : link.page === "easy-buy"
+                        ? activePage === "easy-buy"
                         : false;
 
                     return (
@@ -744,38 +748,30 @@ export default function Header({
                     </button>
                   )}
 
-                  {/* Cart Button (Gadget experience only) */}
+                  {/* Easy Buy Button (Gadget experience only) */}
                   {!isVehicleExperience && (
                     <button
-                      onClick={() => setIsCartOpen(true)}
+                      onClick={() => handleNavClick("easy-buy", "easy-buy")}
                       className="relative p-2 rounded-full bg-gray-100 hover:bg-gray-200 hover:text-gray-900 transition-all border border-gray-200 cursor-pointer text-gray-850"
-                      title="View Shopping Cart"
+                      title="Easy Buy"
+                      aria-label="Easy Buy"
                     >
-                      <ShoppingCart className="w-4.5 h-4.5 text-current" />
-                      {cart.length > 0 && (
-                        <span className="absolute -top-1 -right-1 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-milito-green text-black text-[10px] font-black shadow-md">
-                          {cart.reduce((sum, item) => sum + item.quantity, 0)}
-                        </span>
-                      )}
+                      <CreditCard className="w-4.5 h-4.5 text-current" />
                     </button>
                   )}
                 </div>
 
-                {/* Mobile Controls: Cart + Hamburger/Menu */}
+                {/* Mobile Controls: Easy Buy + Hamburger/Menu */}
                 <div className="flex md:hidden items-center space-x-1.5 sm:space-x-2 flex-shrink-0">
-                  {/* Mobile Cart (Gadget experience only) */}
+                  {/* Mobile Easy Buy (Gadget experience only) */}
                   {!isVehicleExperience && (
                     <button
-                      onClick={() => setIsCartOpen(true)}
+                      onClick={() => handleNavClick("easy-buy", "easy-buy")}
                       className="relative p-1.5 sm:p-2 rounded-full bg-gray-100 text-gray-850 border border-gray-200 cursor-pointer"
-                      title="Shopping Cart"
+                      title="Easy Buy"
+                      aria-label="Easy Buy"
                     >
-                      <ShoppingCart className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
-                      {cart.length > 0 && (
-                        <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-milito-green text-black text-[9px] font-black">
-                          {cart.reduce((sum, item) => sum + item.quantity, 0)}
-                        </span>
-                      )}
+                      <CreditCard className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
                     </button>
                   )}
 
@@ -801,7 +797,7 @@ export default function Header({
               <div className="flex items-center gap-3 pb-3 border-b border-gray-100">
                 <img
                   src={branding.logoUrl}
-                  alt="Website Logo"
+                  alt="MILITO TECH HOME Logo"
                   className="h-12 sm:h-14 max-w-[220px] object-contain mix-blend-multiply bg-transparent p-0 border-0 shadow-none"
                 />
               </div>
@@ -815,6 +811,8 @@ export default function Header({
                     ? activePage === "gadgets"
                     : link.page === "swap-deals"
                     ? activePage === "swap-deals"
+                    : link.page === "easy-buy"
+                    ? activePage === "easy-buy"
                     : false;
 
                 return (
@@ -1011,9 +1009,9 @@ export default function Header({
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-1.5">
                               <Sparkles className="w-4 h-4 text-milito-green" />
-                              <h4 className="text-xs font-black text-gray-900 uppercase tracking-wider">
+                              <h3 className="text-xs font-black text-gray-900 uppercase tracking-wider">
                                 Recommended Accessories
-                              </h4>
+                              </h3>
                             </div>
                             <span className="text-[10px] text-gray-500 font-bold">Frequently added</span>
                           </div>

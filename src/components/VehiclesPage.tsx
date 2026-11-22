@@ -621,12 +621,12 @@ export default function VehiclesPage({
         {/* Results summary header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 sm:mb-8 pb-4 border-b border-gray-200">
           <div>
-            <h2 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
               <span>Live Vehicle Stock</span>
               <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-[#00B14F]/15 text-[#00B14F] border border-[#00B14F]/30">
                 {filteredVehicles.length} Available
               </span>
-            </h2>
+            </h1>
             <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
               Showing {filteredVehicles.length} of {vehicles.length} verified listings in our Nigerian catalogue.
             </p>
@@ -715,7 +715,7 @@ export default function VehiclesPage({
             <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-[#00B14F] flex items-center justify-center font-extrabold text-sm mb-4 border border-emerald-200">
               1
             </div>
-            <h4 className="text-sm font-bold text-gray-900 mb-1">Select or Request</h4>
+            <h3 className="text-sm font-bold text-gray-900 mb-1">Select or Request</h3>
             <p className="text-xs text-gray-600 leading-relaxed">
               Choose from our verified in-stock vehicles or submit your custom make, model, and budget requirements.
             </p>
@@ -725,7 +725,7 @@ export default function VehiclesPage({
             <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-[#00B14F] flex items-center justify-center font-extrabold text-sm mb-4 border border-emerald-200">
               2
             </div>
-            <h4 className="text-sm font-bold text-gray-900 mb-1">Inspection & Video</h4>
+            <h3 className="text-sm font-bold text-gray-900 mb-1">Inspection & Video</h3>
             <p className="text-xs text-gray-600 leading-relaxed">
               Receive high-definition walkaround video, diagnostic computer scan reports, and physical inspection review.
             </p>
@@ -735,7 +735,7 @@ export default function VehiclesPage({
             <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-[#00B14F] flex items-center justify-center font-extrabold text-sm mb-4 border border-emerald-200">
               3
             </div>
-            <h4 className="text-sm font-bold text-gray-900 mb-1">Customs & Paperwork</h4>
+            <h3 className="text-sm font-bold text-gray-900 mb-1">Customs & Paperwork</h3>
             <p className="text-xs text-gray-600 leading-relaxed">
               We provide full genuine Nigeria Customs Service duty payment receipts, assessment documents, and transfer papers.
             </p>
@@ -745,7 +745,7 @@ export default function VehiclesPage({
             <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-[#00B14F] flex items-center justify-center font-extrabold text-sm mb-4 border border-emerald-200">
               4
             </div>
-            <h4 className="text-sm font-bold text-gray-900 mb-1">Pickup or Delivery</h4>
+            <h3 className="text-sm font-bold text-gray-900 mb-1">Pickup or Delivery</h3>
             <p className="text-xs text-gray-600 leading-relaxed">
               Pick up at our designated Lagos facility or enjoy secured interstate flatbed vehicle logistics to your doorstep.
             </p>

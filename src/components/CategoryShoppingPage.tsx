@@ -721,9 +721,9 @@ export default function CategoryShoppingPage({
               <Search className="w-7 h-7" />
             </div>
 
-            <h3 className="text-lg sm:text-xl font-black text-gray-900">
+            <h2 className="text-lg sm:text-xl font-black text-gray-900">
               No matching {meta.title} devices found
-            </h3>
+            </h2>
 
             <p className="text-gray-500 text-xs sm:text-sm mt-2 leading-relaxed">
               {searchQuery

@@ -3,6 +3,7 @@ import { ShoppingCart, Smartphone, Car, ArrowRight } from "lucide-react";
 import { Product, resolveImageUrl, extractProductOriginalImages, getFallbackImage } from "../types";
 import { getStockStatus } from "../utils/stockUtils";
 import { calculateEasyBuy, formatNaira } from "../utils/easyBuyUtils";
+import { getProductPath } from "../utils/productUrl";
 
 interface ProductCardProps {
   key?: string;
@@ -74,18 +75,21 @@ function ProductCardComponent({
     }
   };
 
+  const descriptiveAlt = [
+    product.year ? String(product.year) : "",
+    product.brand && !product.name.toLowerCase().startsWith(product.brand.toLowerCase()) ? product.brand : "",
+    product.name,
+    product.condition,
+    product.productType !== "vehicle" ? product.storageOptions?.[0] : product.transmission,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const productHref = getProductPath(product);
+
   return (
-    <div 
-      onClick={() => onOpenDetails(product)}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpenDetails(product);
-        }
-      }}
-      className={`group relative bg-white rounded-2xl sm:rounded-3xl overflow-hidden border transition-all duration-300 flex flex-col shadow-xs sm:shadow-md will-change-transform cursor-pointer select-none ${
+    <div
+      className={`group relative bg-white rounded-2xl sm:rounded-3xl overflow-hidden border transition-all duration-300 flex flex-col shadow-xs sm:shadow-md will-change-transform select-none ${
         isComparingEffective ? "border-milito-green ring-2 ring-milito-green/30" : "border-gray-200 hover:border-milito-green/50 hover:shadow-xl"
       }`}
     >
@@ -125,16 +129,23 @@ function ProductCardComponent({
         </label>
       </div>
 
-      {/* Main product cover image - fills the card edge-to-edge taking the shape of the card */}
-      <div 
-        onClick={() => onOpenDetails(product)}
-        className="w-full aspect-square relative cursor-pointer bg-gray-100 overflow-hidden group-hover:bg-gray-200 transition-colors"
+      <a
+        href={productHref}
+        onClick={(e) => {
+          if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+            e.preventDefault();
+            onOpenDetails(product);
+          }
+        }}
+        className="flex flex-col flex-1 min-w-0 cursor-pointer no-underline text-inherit focus:outline-none"
       >
+      {/* Main product cover image - fills the card edge-to-edge taking the shape of the card */}
+      <div className="w-full aspect-square relative bg-gray-100 overflow-hidden group-hover:bg-gray-200 transition-colors">
         {currentImageUrl && !imageFailed ? (
           <img
             key={currentImageUrl}
             src={currentImageUrl}
-            alt={product.name}
+            alt={descriptiveAlt}
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
@@ -176,8 +187,7 @@ function ProductCardComponent({
 
         {/* Product Name */}
         <h3 
-          onClick={() => onOpenDetails(product)}
-          className="text-[11px] sm:text-sm font-bold text-gray-900 mt-0.5 sm:mt-1 group-hover:text-milito-green transition cursor-pointer line-clamp-2 leading-tight sm:leading-snug font-sans min-h-[28px] sm:min-h-[36px]"
+          className="text-[11px] sm:text-sm font-bold text-gray-900 mt-0.5 sm:mt-1 group-hover:text-milito-green transition line-clamp-2 leading-tight sm:leading-snug font-sans min-h-[28px] sm:min-h-[36px]"
           title={product.name}
         >
           {product.name}
@@ -231,6 +241,7 @@ function ProductCardComponent({
           </div>
         </div>
       </div>
+      </a>
     </div>
   );
 }

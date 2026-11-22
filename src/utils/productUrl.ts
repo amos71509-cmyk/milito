@@ -38,12 +38,19 @@ export function getProductPath(product: Product): string {
 export function getProductPublicUrl(product: Product, source?: string): string {
   if (!product) return "";
   let origin = "https://milito.ng";
-  if (typeof window !== "undefined" && window.location) {
-    if (window.location.origin && window.location.origin !== "null" && window.location.origin !== "about:blank") {
-      origin = window.location.origin;
-    } else if (window.location.protocol && window.location.host) {
-      origin = `${window.location.protocol}//${window.location.host}`;
+  try {
+    const envUrl = (import.meta as any)?.env?.VITE_SITE_URL;
+    if (typeof envUrl === "string" && envUrl.trim().length > 0) {
+      origin = envUrl.trim().replace(/\/+$/, "");
+    } else if (typeof window !== "undefined" && window.location) {
+      if (window.location.origin && window.location.origin !== "null" && window.location.origin !== "about:blank" && /^https?:\/\//i.test(window.location.origin)) {
+        origin = window.location.origin.replace(/\/+$/, "");
+      } else if (window.location.protocol && window.location.host && /^https?:$/i.test(window.location.protocol)) {
+        origin = `${window.location.protocol}//${window.location.host}`.replace(/\/+$/, "");
+      }
     }
+  } catch {
+    // ignore
   }
   const path = getProductPath(product);
   try {

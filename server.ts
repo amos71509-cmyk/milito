@@ -16,6 +16,8 @@ import {
   query as firestoreQuery,
   where as firestoreWhere
 } from "firebase/firestore";
+import { SAMPLE_PRODUCTS } from "./src/data";
+import { slugify } from "./src/utils/productUrl";
 
 // Server-side Firebase Firestore initialization
 let serverDb: any = null;
@@ -2191,6 +2193,159 @@ async function startServer() {
       success: false,
       error: err.message || "Upload service unavailable."
     });
+  });
+
+  // SEO Crawler Endpoints: /robots.txt & dynamic /sitemap.xml
+  const resolveServerBaseUrl = (req: express.Request): string => {
+    const envBase =
+      process.env.VITE_SITE_URL ||
+      process.env.SITE_URL ||
+      process.env.URL ||
+      process.env.DEPLOY_PRIME_URL;
+    if (envBase && envBase.trim().length > 0) {
+      return envBase.trim().replace(/\/+$/, "");
+    }
+    const proto = (req.headers["x-forwarded-proto"] as string)?.split(",")[0]?.trim() || req.protocol || "https";
+    const host = (req.headers["x-forwarded-host"] as string)?.split(",")[0]?.trim() || req.get("host");
+    if (host && !host.includes("localhost") && !host.includes("127.0.0.1") && !host.startsWith("0.0.0.0")) {
+      return `${proto}://${host}`.replace(/\/+$/, "");
+    }
+    if (host) {
+      return `${proto}://${host}`.replace(/\/+$/, "");
+    }
+    return "https://milito.ng";
+  };
+
+  app.get("/robots.txt", (req, res) => {
+    const baseUrl = resolveServerBaseUrl(req);
+    const robotsTxt = [
+      "User-agent: *",
+      "Allow: /",
+      "Disallow: /api/",
+      "Disallow: /admin",
+      "Disallow: /account",
+      "Disallow: /checkout",
+      "Disallow: /*?*admin=",
+      "Disallow: /*?*token=",
+      "Disallow: /*?*orderId=",
+      "Disallow: /*?*track=",
+      "Disallow: /*?*checkout=",
+      "",
+      `Sitemap: ${baseUrl}/sitemap.xml`,
+      ""
+    ].join("\n");
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    return res.status(200).send(robotsTxt);
+  });
+
+  app.get("/sitemap.xml", async (req, res) => {
+    const baseUrl = resolveServerBaseUrl(req);
+    const escapeXml = (v: string) =>
+      v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+    const today = new Date().toISOString().split("T")[0];
+    const byId = new Map<string, { id: string; name: string; updatedAt?: string }>();
+
+    try {
+      const snapshotPath = path.join(process.cwd(), "src", "data", "liveCatalogSnapshot.json");
+      if (fs.existsSync(snapshotPath)) {
+        const parsed = JSON.parse(fs.readFileSync(snapshotPath, "utf-8"));
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            if (item?.id && (item.name || item.model)) {
+              byId.set(String(item.id).trim(), {
+                id: String(item.id).trim(),
+                name: String(item.model || item.name),
+                updatedAt: item.updatedAt || item.createdAt
+              });
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    for (const item of SAMPLE_PRODUCTS) {
+      if (item?.id && item.name && !byId.has(String(item.id).trim())) {
+        byId.set(String(item.id).trim(), {
+          id: String(item.id).trim(),
+          name: String(item.name),
+          updatedAt: item.updatedAt || item.createdAt
+        });
+      }
+    }
+
+    if (serverDb) {
+      try {
+        const results = await Promise.race([
+          Promise.allSettled([
+            firestoreGetDocs(firestoreCollection(serverDb, "product")),
+            firestoreGetDocs(firestoreCollection(serverDb, "products"))
+          ]),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 5000))
+        ]);
+        const [primaryRes, secondaryRes] = results as PromiseSettledResult<any>[];
+        const mergeSnap = (snap: any, isPrimary: boolean) => {
+          if (!snap) return;
+          snap.forEach((docSnap: any) => {
+            const data = docSnap.data() || {};
+            const id = String(docSnap.id).trim();
+            const name = String(data.model || data.name || "").trim();
+            if (!id || !name) return;
+            if (isPrimary || !byId.has(id)) {
+              byId.set(id, { id, name, updatedAt: data.updatedAt || data.createdAt });
+            }
+          });
+        };
+        if (secondaryRes?.status === "fulfilled") mergeSnap(secondaryRes.value, false);
+        if (primaryRes?.status === "fulfilled") mergeSnap(primaryRes.value, true);
+      } catch (_) {}
+    }
+
+    const staticUrls = [
+      { loc: `${baseUrl}/`, changefreq: "daily", priority: "1.0", lastmod: today },
+      { loc: `${baseUrl}/?view=gadgets`, changefreq: "daily", priority: "0.9", lastmod: today },
+      { loc: `${baseUrl}/?view=store`, changefreq: "daily", priority: "0.9", lastmod: today },
+      { loc: `${baseUrl}/?view=vehicles`, changefreq: "daily", priority: "0.9", lastmod: today },
+      { loc: `${baseUrl}/?view=swap-deals`, changefreq: "weekly", priority: "0.8", lastmod: today },
+      { loc: `${baseUrl}/?view=easy-buy`, changefreq: "weekly", priority: "0.8", lastmod: today },
+      { loc: `${baseUrl}/?category=iphone`, changefreq: "daily", priority: "0.8", lastmod: today },
+      { loc: `${baseUrl}/?category=android`, changefreq: "daily", priority: "0.8", lastmod: today },
+      { loc: `${baseUrl}/?category=ipad`, changefreq: "daily", priority: "0.8", lastmod: today },
+      { loc: `${baseUrl}/?category=wrist`, changefreq: "daily", priority: "0.8", lastmod: today }
+    ];
+
+    const productUrls = Array.from(byId.values()).map((p) => {
+      let lastmod = today;
+      if (p.updatedAt) {
+        const dt = new Date(p.updatedAt);
+        if (!Number.isNaN(dt.getTime())) lastmod = dt.toISOString().split("T")[0];
+      }
+      return {
+        loc: `${baseUrl}/product/${slugify(p.name || "device")}--${encodeURIComponent(p.id)}`,
+        changefreq: "weekly",
+        priority: "0.7",
+        lastmod
+      };
+    });
+
+    const xml = [
+      `<?xml version="1.0" encoding="UTF-8"?>`,
+      `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
+      ...[...staticUrls, ...productUrls].map(
+        (u) =>
+          `  <url>\n` +
+          `    <loc>${escapeXml(u.loc)}</loc>\n` +
+          `    <lastmod>${escapeXml(u.lastmod)}</lastmod>\n` +
+          `    <changefreq>${u.changefreq}</changefreq>\n` +
+          `    <priority>${u.priority}</priority>\n` +
+          `  </url>`
+      ),
+      `</urlset>`
+    ].join("\n");
+
+    res.setHeader("Content-Type", "application/xml; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=1800");
+    return res.status(200).send(xml);
   });
 
   // Vite integration middleware (handles frontend static routes ONLY)

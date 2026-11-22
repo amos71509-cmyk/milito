@@ -115,7 +115,7 @@ export default function SwapDealsSection({ onSwapClick }: SwapDealsSectionProps)
               <ArrowLeftRight className="w-4 h-4 text-[#00B14F] group-hover:text-white transition-colors duration-300 stroke-[2.2]" />
             </div>
             <div>
-              <h4 className="text-xs sm:text-sm font-extrabold text-[#1A2025]">Easy Swap</h4>
+              <h3 className="text-xs sm:text-sm font-extrabold text-[#1A2025]">Easy Swap</h3>
               <p className="text-[11px] sm:text-xs text-gray-500 font-medium mt-0.5">Quick and hassle-free exchange</p>
             </div>
           </div>
@@ -126,7 +126,7 @@ export default function SwapDealsSection({ onSwapClick }: SwapDealsSectionProps)
               <ShieldCheck className="w-4 h-4 text-[#00B14F] group-hover:text-white transition-colors duration-300 stroke-[2.2]" />
             </div>
             <div>
-              <h4 className="text-xs sm:text-sm font-extrabold text-[#1A2025]">Best Value</h4>
+              <h3 className="text-xs sm:text-sm font-extrabold text-[#1A2025]">Best Value</h3>
               <p className="text-[11px] sm:text-xs text-gray-500 font-medium mt-0.5">Get top market trade-in valuation</p>
             </div>
           </div>
@@ -137,7 +137,7 @@ export default function SwapDealsSection({ onSwapClick }: SwapDealsSectionProps)
               <Award className="w-4 h-4 text-[#00B14F] group-hover:text-white transition-colors duration-300 stroke-[2.2]" />
             </div>
             <div>
-              <h4 className="text-xs sm:text-sm font-extrabold text-[#1A2025]">Verified Inventory</h4>
+              <h3 className="text-xs sm:text-sm font-extrabold text-[#1A2025]">Verified Inventory</h3>
               <p className="text-[11px] sm:text-xs text-gray-500 font-medium mt-0.5">Safe, genuine upgrade devices</p>
             </div>
           </div>

@@ -133,16 +133,21 @@ export default function HomepageAutomotiveTeaser({
           transition={{ duration: 0.4, delay: 0.3 }}
           className="mt-12 sm:mt-16 text-center"
         >
-          <button
-            type="button"
+          <a
+            href="/?view=vehicles"
             id="homepage-browse-all-vehicles-btn"
-            onClick={onExploreVehicles}
-            className="group inline-flex items-center justify-center gap-3 bg-[#00B14F] hover:bg-[#009643] text-black px-8 sm:px-12 py-3.5 sm:py-4 rounded-2xl font-black text-sm sm:text-base uppercase tracking-wider shadow-[0_4px_25px_rgba(0,177,79,0.35)] hover:shadow-[0_8px_30px_rgba(0,177,79,0.5)] transition-all duration-200 cursor-pointer active:scale-98"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onExploreVehicles();
+              }
+            }}
+            className="group inline-flex items-center justify-center gap-3 bg-[#00B14F] hover:bg-[#009643] text-black px-8 sm:px-12 py-3.5 sm:py-4 rounded-2xl font-black text-sm sm:text-base uppercase tracking-wider shadow-[0_4px_25px_rgba(0,177,79,0.35)] hover:shadow-[0_8px_30px_rgba(0,177,79,0.5)] transition-all duration-200 cursor-pointer active:scale-98 no-underline"
           >
             <Car className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]" />
             <span>BROWSE ALL VEHICLES →</span>
             <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5] group-hover:translate-x-1.5 transition-transform" />
-          </button>
+          </a>
           <p className="text-gray-400 text-xs mt-3">
             Showing {teaserVehicles.length} of {vehicles.filter(p => p.productType === "vehicle").length} live inspected vehicles
           </p>

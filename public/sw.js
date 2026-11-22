@@ -35,10 +35,12 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
 
-  // Skip Firestore / API realtime endpoints
+  // Skip Firestore / API realtime endpoints and SEO crawler endpoints
   if (
     url.hostname.includes("firestore.googleapis.com") ||
-    url.pathname.startsWith("/api/")
+    url.pathname.startsWith("/api/") ||
+    url.pathname === "/sitemap.xml" ||
+    url.pathname === "/robots.txt"
   ) {
     return;
   }

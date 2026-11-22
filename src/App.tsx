@@ -10,7 +10,9 @@ import Footer from "./components/Footer";
 import MobileBottomNav from "./components/MobileBottomNav";
 import type { SiteConfig } from "./components/CustomizerDashboard";
 import type { CategoryKey } from "./components/CategoryShoppingPage";
-import { generateProductShareUrl } from "./utils/productUrl";
+import { generateProductShareUrl, findProductBySlugOrId } from "./utils/productUrl";
+import { applyRouteSeo } from "./utils/seo";
+import { parseFirestoreProductDoc } from "./utils/firestoreProductParser";
 
 import StorePage from "./components/StorePage";
 import VehiclesPage from "./components/VehiclesPage";
@@ -88,17 +90,31 @@ const DEFAULT_CONFIG: SiteConfig = {
 };
 
 export default function App() {
-  // Page Routing State: "gateway" (initial two-option landing) vs "gadgets" vs "store" vs "vehicles" vs "swap-deals"
-  const [activePage, setActivePage] = useState<"gateway" | "gadgets" | "store" | "vehicles" | "swap-deals">(() => {
+  // Page Routing State: "gateway" (initial two-option landing) vs "gadgets" vs "store" vs "vehicles" vs "swap-deals" vs "easy-buy"
+  const [activePage, setActivePage] = useState<"gateway" | "gadgets" | "store" | "vehicles" | "swap-deals" | "easy-buy">(() => {
     if (typeof window === "undefined") return "gateway";
     const params = new URLSearchParams(window.location.search);
     const viewParam = params.get("view");
-    if (viewParam === "gadgets" || viewParam === "store" || viewParam === "vehicles" || viewParam === "swap-deals") {
+    if (
+      viewParam === "gadgets" ||
+      viewParam === "store" ||
+      viewParam === "vehicles" ||
+      viewParam === "swap-deals" ||
+      viewParam === "easy-buy"
+    ) {
       return viewParam;
     }
     return "gateway";
   });
-  const [activeCategory, setActiveCategory] = useState<CategoryKey | null>(null);
+  const [activeCategory, setActiveCategory] = useState<CategoryKey | null>(() => {
+    if (typeof window === "undefined") return null;
+    const params = new URLSearchParams(window.location.search);
+    const cat = params.get("category");
+    if (cat === "iphone" || cat === "android" || cat === "ipad" || cat === "wrist") {
+      return cat;
+    }
+    return null;
+  });
 
   // Public Product Route state for Shareable Sales Funnel: /product/:slug--:id or ?product=:id
   const [publicProductRoute, setPublicProductRoute] = useState<{
@@ -167,6 +183,13 @@ export default function App() {
       }
 
       setPublicProductRoute(null);
+
+      const catParam = params.get("category");
+      if (catParam === "iphone" || catParam === "android" || catParam === "ipad" || catParam === "wrist") {
+        setActiveCategory(catParam);
+        return;
+      }
+
       setActiveCategory(null);
 
       const statePage = event.state?.page;
@@ -177,7 +200,8 @@ export default function App() {
         targetView === "gadgets" ||
         targetView === "store" ||
         targetView === "vehicles" ||
-        targetView === "swap-deals"
+        targetView === "swap-deals" ||
+        targetView === "easy-buy"
       ) {
         setActivePage(targetView);
       } else {
@@ -238,7 +262,7 @@ export default function App() {
     };
   }, [activePage]);
 
-  const handleNavigatePage = (page: "gateway" | "gadgets" | "store" | "vehicles" | "swap-deals", sectionId?: string) => {
+  const handleNavigatePage = (page: "gateway" | "gadgets" | "store" | "vehicles" | "swap-deals" | "easy-buy", sectionId?: string) => {
     setActiveCategory(null);
     if (publicProductRoute) {
       setPublicProductRoute(null);
@@ -266,6 +290,7 @@ export default function App() {
     if (
       page === "gateway" ||
       page === "swap-deals" ||
+      page === "easy-buy" ||
       page === "store" ||
       (activePage === "gateway" && !sectionId)
     ) {
@@ -336,6 +361,11 @@ export default function App() {
       return;
     }
 
+    if (id === "easy-buy") {
+      handleNavigatePage("easy-buy");
+      return;
+    }
+
     if (id === "vehicles" || id === "vehicle-import" || id === "vehicles-catalog") {
       if (activePage !== "vehicles") {
         saveScrollPosition(activePage);
@@ -350,7 +380,7 @@ export default function App() {
         }, 120);
         return;
       }
-    } else if (id === "hero" || id === "easy-buy" || id === "how-it-works" || id === "reviews" || id === "faq") {
+    } else if (id === "hero" || id === "how-it-works" || id === "reviews" || id === "faq") {
       if (activePage !== "gadgets") {
         saveScrollPosition(activePage);
         setActivePage("gadgets");
@@ -433,207 +463,11 @@ export default function App() {
         // Master combined map across both 'product' and 'products' collections
         const masterProductsMap = new Map<string, Product>();
 
-        const parseDocToProduct = (docSnap: any): Product => {
-          const data = docSnap.data();
-
-          // Safely extract main thumbnail URL as a string (thumbnail -> image -> galleryImages[0] -> gallery[0] -> imagePublicId -> imageUrl)
-          let mainImg = "";
-          if (data.thumbnail && typeof data.thumbnail === "object" && (data.thumbnail.secure_url || data.thumbnail.url)) {
-            mainImg = data.thumbnail.secure_url || data.thumbnail.url;
-          } else if (typeof data.thumbnail === "string" && data.thumbnail.trim().length > 0) {
-            mainImg = data.thumbnail.trim();
-          } else if (data.image) {
-            mainImg = typeof data.image === "object" ? ((data.image as any).secure_url || (data.image as any).url || "") : String(data.image).trim();
-          } else if (Array.isArray(data.galleryImages) && data.galleryImages.length > 0) {
-            const g0 = data.galleryImages[0];
-            mainImg = typeof g0 === "object" && g0 !== null ? (g0.secure_url || g0.url || "") : String(g0).trim();
-          } else if (Array.isArray(data.gallery) && data.gallery.length > 0) {
-            const g0 = data.gallery[0];
-            mainImg = typeof g0 === "object" && g0 !== null ? (g0.secure_url || g0.url || "") : String(g0).trim();
-          } else if (data.imagePublicId && typeof data.imagePublicId === "string") {
-            mainImg = `https://res.cloudinary.com/militotech/image/upload/${data.imagePublicId.trim()}`;
-          } else if (data.public_id && typeof data.public_id === "string") {
-            mainImg = `https://res.cloudinary.com/militotech/image/upload/${data.public_id.trim()}`;
-          } else if (Array.isArray(data.galleryPublicIds) && data.galleryPublicIds[0]) {
-            mainImg = `https://res.cloudinary.com/militotech/image/upload/${data.galleryPublicIds[0].trim()}`;
-          } else if (data.imageUrl) {
-            mainImg = String(data.imageUrl).trim();
-          } else if (data.secure_url) {
-            mainImg = String(data.secure_url).trim();
-          }
-
-          if (!mainImg || mainImg === "[object Object]") {
-            mainImg = "";
-          }
-
-          // Parse thumbnail object
-          const parsedThumbnail = (data.thumbnail && typeof data.thumbnail === "object" && (data.thumbnail.secure_url || data.thumbnail.url))
-            ? { secure_url: data.thumbnail.secure_url || data.thumbnail.url, public_id: data.thumbnail.public_id || data.imagePublicId || "" }
-            : { secure_url: mainImg, public_id: data.imagePublicId || data.public_id || "" };
-
-          // Parse galleryImages array of CloudinaryImageMeta
-          let rawGalleryImages: any[] = [];
-          if (Array.isArray(data.galleryImages) && data.galleryImages.length > 0) {
-            rawGalleryImages = data.galleryImages.map((g: any, idx: number) => {
-              if (typeof g === "object" && g !== null) {
-                return {
-                  secure_url: g.secure_url || g.url || g.previewUrl || "",
-                  public_id: g.public_id || (data.galleryPublicIds && data.galleryPublicIds[idx]) || "",
-                  original_filename: g.original_filename || `Image ${idx + 1}`,
-                  width: Number(g.width) || 0,
-                  height: Number(g.height) || 0,
-                  format: g.format || "jpg",
-                  bytes: Number(g.bytes) || 0,
-                  created_at: g.created_at || data.createdAt || new Date().toISOString()
-                };
-              }
-              return {
-                secure_url: String(g),
-                public_id: (data.galleryPublicIds && data.galleryPublicIds[idx]) || "",
-                original_filename: `Image ${idx + 1}`,
-                width: 0,
-                height: 0,
-                format: "jpg",
-                bytes: 0,
-                created_at: data.createdAt || new Date().toISOString()
-              };
-            }).filter((g: any) => Boolean(g.secure_url));
-          } else if (Array.isArray(data.gallery) && data.gallery.length > 0) {
-            rawGalleryImages = data.gallery.map((g: any, idx: number) => {
-              const url = typeof g === "object" && g !== null ? (g.secure_url || g.url) : String(g);
-              return {
-                secure_url: url,
-                public_id: data.galleryPublicIds?.[idx] || "",
-                original_filename: `Image ${idx + 1}`,
-                width: 0,
-                height: 0,
-                format: "jpg",
-                bytes: 0,
-                created_at: data.createdAt || new Date().toISOString()
-              };
-            }).filter((g: any) => Boolean(g.secure_url));
-          } else if (Array.isArray(data.galleryPublicIds) && data.galleryPublicIds.length > 0) {
-            rawGalleryImages = data.galleryPublicIds.map((pid: string, idx: number) => ({
-              secure_url: `https://res.cloudinary.com/militotech/image/upload/${pid.trim()}`,
-              public_id: data.galleryPublicIds[idx] || "",
-              original_filename: `Image ${idx + 1}`,
-              width: 0,
-              height: 0,
-              format: "jpg",
-              bytes: 0,
-              created_at: data.createdAt || new Date().toISOString()
-            })).filter((g: any) => Boolean(g.secure_url));
-          } else if (mainImg) {
-            rawGalleryImages = [{
-              secure_url: mainImg,
-              public_id: parsedThumbnail.public_id || data.imagePublicId || "",
-              original_filename: "Main Photo",
-              width: 0,
-              height: 0,
-              format: "jpg",
-              bytes: 0,
-              created_at: data.createdAt || new Date().toISOString()
-            }];
-          }
-
-          // Deduplicate parsed gallery items strictly by canonical key
-          const seenKeySet = new Set<string>();
-          const parsedGalleryImages: any[] = [];
-          for (const item of rawGalleryImages) {
-            const k = getImageCanonicalKey(item.secure_url) || getImageCanonicalKey(item);
-            if (k && !seenKeySet.has(k)) {
-              seenKeySet.add(k);
-              parsedGalleryImages.push(item);
-            }
-          }
-
-          const galUrls: string[] = parsedGalleryImages.map(g => g.secure_url).filter(Boolean);
-          const galPids: string[] = parsedGalleryImages.map(g => g.public_id).filter(Boolean);
-
-          const isVehicle = data.productType === "vehicle" || Boolean(data.year || data.transmission || data.mileage || data.fuelType || ["Toyota", "Lexus", "Mercedes-Benz", "Honda", "Hyundai", "Kia", "Ford", "Land Rover", "BMW", "Audi", "Nissan", "Mazda"].includes(data.brand));
-
-          return {
-            id: docSnap.id,
-            productType: isVehicle ? "vehicle" : (data.productType || "phone"),
-            name: data.model || data.name || "Unknown Model",
-            brand: data.brand || "Other",
-            condition: data.condition || (isVehicle ? "Foreign Used" : "Premium UK Used"),
-            price: Number(data.price) || 0,
-            originalPrice: Number(data.originalPrice) || Number(data.price) * 1.2,
-            badge: data.badge || (isVehicle ? "Verified Direct Tokunbo / Nigerian Used" : "Verified Grade A++"),
-            image: (parsedGalleryImages[0]?.secure_url) || mainImg,
-            imagePublicId: (parsedGalleryImages[0]?.public_id) || parsedThumbnail.public_id || data.imagePublicId || "",
-            thumbnail: parsedGalleryImages[0] ? { secure_url: parsedGalleryImages[0].secure_url, public_id: parsedGalleryImages[0].public_id } : parsedThumbnail,
-            galleryImages: parsedGalleryImages,
-            gallery: galUrls,
-            galleryPublicIds: galPids,
-            year: data.year || undefined,
-            mileage: data.mileage || undefined,
-            mileageNumber: data.mileageNumber || undefined,
-            transmission: data.transmission || undefined,
-            fuelType: data.fuelType || undefined,
-            engine: data.engine || data.engineSize || undefined,
-            engineSize: data.engineSize || data.engine || undefined,
-            driveType: data.driveType || undefined,
-            bodyType: data.bodyType || undefined,
-            location: data.location || undefined,
-            vehicleStatus: data.vehicleStatus || undefined,
-            documentation: data.documentation || undefined,
-            exteriorColor: data.exteriorColor || (typeof data.color === "string" ? data.color : undefined),
-            color: data.exteriorColor || (typeof data.color === "string" ? data.color : undefined),
-            interiorColor: data.interiorColor || undefined,
-            series: data.series || undefined,
-            customBrand: data.customBrand || undefined,
-            customModel: data.customModel || undefined,
-            vin: data.vin || undefined,
-            vehicleFeatures: Array.isArray(data.vehicleFeatures) ? data.vehicleFeatures : (Array.isArray(data.features) ? data.features : undefined),
-            storageOptions: data.storageOptions || (Array.isArray(data.storage) ? data.storage : data.storage ? [data.storage] : (isVehicle ? [] : ["128GB"])),
-            colorOptions: data.colorOptions || (Array.isArray(data.color) ? data.color : []),
-            batteryHealth: data.batteryHealth || undefined,
-            batteryHealthValue: data.batteryHealthValue || data.batteryHealth || undefined,
-            batteryCondition: data.batteryCondition || undefined,
-            deviceLockStatus: data.deviceLockStatus || undefined,
-            faceId: data.faceId || undefined,
-            fingerprint: data.fingerprint || undefined,
-            networkCapability: data.networkCapability || undefined,
-            network: data.network || undefined,
-            description: data.description || "",
-            specs: data.specs || (isVehicle ? undefined : {
-              screen: "6.7-inch OLED",
-              camera: "48MP Quad Pixel",
-              chipset: "Bionic CPU Logic",
-              batterySize: "3900 mAh",
-              os: "Latest Version Unlocked",
-              warranty: "1-Year Warranty",
-              simType: "1 Physical SIM + active eSIM"
-            }),
-            rating: Number(data.rating) || 4.9,
-            reviewsCount: Number(data.reviewsCount) || 1,
-            stockQuantity: typeof data.stockQuantity === "number"
-              ? Number(data.stockQuantity)
-              : typeof data.quantity === "number"
-              ? Number(data.quantity)
-              : (data.status === "Sold Out" || data.availability === "Sold Out" ? 0 : 5),
-            quantity: typeof data.stockQuantity === "number"
-              ? Number(data.stockQuantity)
-              : typeof data.quantity === "number"
-              ? Number(data.quantity)
-              : (data.status === "Sold Out" || data.availability === "Sold Out" ? 0 : 5),
-            availability: (typeof data.stockQuantity === "number" && Number(data.stockQuantity) <= 0) || (typeof data.quantity === "number" && Number(data.quantity) <= 0) || data.status === "Sold Out" || data.availability === "Sold Out" ? "Sold Out" : (data.status || data.availability || "In Stock"),
-            featured: !!data.featured,
-            categorySlug: data.categorySlug || (isVehicle ? "vehicles" : "phones"),
-            assignedAccessories: Array.isArray(data.assignedAccessories) ? data.assignedAccessories : undefined,
-            assignedAccessoryIds: Array.isArray(data.assignedAccessoryIds) ? data.assignedAccessoryIds : undefined,
-            createdAt: data.createdAt || "",
-            updatedAt: data.updatedAt || ""
-          };
-        };
-
         const handleSnapshot = (querySnapshot: any, isPrimary: boolean) => {
           if (!querySnapshot) return;
 
           querySnapshot.forEach((docSnap: any) => {
-            const product = parseDocToProduct(docSnap);
+            const product = parseFirestoreProductDoc(docSnap.id, docSnap.data());
             // Insert or update in master map (primary collection 'product' takes precedence)
             if (isPrimary || !masterProductsMap.has(docSnap.id)) {
               masterProductsMap.set(docSnap.id, product);
@@ -784,13 +618,13 @@ export default function App() {
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
 
   // Active tab for mobile bottom navigation
-  const mobileActiveTab = useMemo<"home" | "shop" | "swap" | "cart" | "profile">(() => {
-    if (isCartOpen) return "cart";
+  const mobileActiveTab = useMemo<"home" | "shop" | "swap" | "easy-buy" | "cart" | "profile">(() => {
     if (isLoginModalOpen) return "profile";
+    if (activePage === "easy-buy") return "easy-buy";
     if (activeCategory || activePage === "store") return "shop";
     if (activePage === "swap-deals") return "swap";
     return "home";
-  }, [isCartOpen, isLoginModalOpen, activeCategory, activePage]);
+  }, [isLoginModalOpen, activeCategory, activePage]);
 
   // Modal open/close handlers preserving exact background scroll coordinates
   const handleOpenProductDetails = useCallback((p: Product) => {
@@ -822,11 +656,106 @@ export default function App() {
     setIsCheckoutOpen(true);
   }, []);
 
-  // Resolve active public product for shareable funnel
+  // Resolve active public product for shareable funnel & SEO landing routes
   const activePublicProduct = useMemo(() => {
     if (!publicProductRoute) return null;
-    return config.products.find((p) => p.id === publicProductRoute.productId) || null;
+    return findProductBySlugOrId(config.products, publicProductRoute.productId) || null;
   }, [publicProductRoute, config.products]);
+
+  const [resolvedRouteProductId, setResolvedRouteProductId] = useState<string | null>(null);
+  const isResolvingPublicProduct = Boolean(
+    publicProductRoute &&
+    !activePublicProduct &&
+    resolvedRouteProductId !== publicProductRoute.productId
+  );
+
+  // Immediately fetch Firestore product on direct deep-link hits (zero 180ms delay)
+  useEffect(() => {
+    if (!publicProductRoute || activePublicProduct) return;
+    let cancelled = false;
+    const targetId = publicProductRoute.productId;
+
+    (async () => {
+      try {
+        const { db, isFirebasePlaceholder } = await import("./lib/firebase");
+        if (!db || isFirebasePlaceholder) {
+          if (!cancelled) setResolvedRouteProductId(targetId);
+          return;
+        }
+        const { doc, getDoc } = await import("firebase/firestore");
+        const snapPrimary = await getDoc(doc(db, "product", targetId));
+        if (snapPrimary.exists()) {
+          const parsed = parseFirestoreProductDoc(snapPrimary.id, snapPrimary.data());
+          if (!cancelled) {
+            setConfig((prev) => {
+              const exists = prev.products.some((p) => p.id === parsed.id);
+              return {
+                ...prev,
+                products: exists
+                  ? prev.products.map((p) => (p.id === parsed.id ? parsed : p))
+                  : [parsed, ...prev.products],
+              };
+            });
+            setResolvedRouteProductId(targetId);
+          }
+          return;
+        }
+        const snapSecondary = await getDoc(doc(db, "products", targetId));
+        if (snapSecondary.exists()) {
+          const parsed = parseFirestoreProductDoc(snapSecondary.id, snapSecondary.data());
+          if (!cancelled) {
+            setConfig((prev) => {
+              const exists = prev.products.some((p) => p.id === parsed.id);
+              return {
+                ...prev,
+                products: exists
+                  ? prev.products.map((p) => (p.id === parsed.id ? parsed : p))
+                  : [parsed, ...prev.products],
+              };
+            });
+          }
+        }
+      } catch (err) {
+        console.warn("[SEO] Direct product lookup fallback notice:", err);
+      } finally {
+        if (!cancelled) setResolvedRouteProductId(targetId);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [publicProductRoute, activePublicProduct]);
+
+  // Apply per-route SEO titles, descriptions, canonical URLs, robots directives, and verified Schema.org JSON-LD
+  useEffect(() => {
+    const isNoIndexContext =
+      isDashboardOpen ||
+      isLoginModalOpen ||
+      isCheckoutOpen ||
+      isTrackerOpen ||
+      isCompareOpen;
+
+    applyRouteSeo({
+      activePage,
+      activeCategory,
+      publicProductRoute,
+      activeProduct: activePublicProduct,
+      isResolvingProduct: isResolvingPublicProduct,
+      isNoIndexContext,
+    });
+  }, [
+    activePage,
+    activeCategory,
+    publicProductRoute,
+    activePublicProduct,
+    isResolvingPublicProduct,
+    isDashboardOpen,
+    isLoginModalOpen,
+    isCheckoutOpen,
+    isTrackerOpen,
+    isCompareOpen,
+  ]);
 
   const handleCloseCheckout = useCallback(() => {
     setIsCheckoutOpen(false);
@@ -955,6 +884,9 @@ export default function App() {
   const [storeInitialBrand, setStoreInitialBrand] = useState<string>("All");
 
   const handleSelectDiscoveryCategory = (categoryId: DiscoveryCardId) => {
+    try {
+      window.history.pushState({ category: categoryId }, "", `/?category=${categoryId}`);
+    } catch (e) {}
     setActiveCategory(categoryId as CategoryKey);
     window.scrollTo({ top: 0, behavior: "instant" });
   };
@@ -1262,13 +1194,19 @@ export default function App() {
             transition={{ duration: 0.7, delay: 0.3 }}
             className="flex items-center justify-center"
           >
-            <button
-              onClick={() => handleNavigatePage(isGatewayMode ? "gadgets" : "store")}
-              className="w-full sm:w-auto px-9 py-4 rounded-xl bg-milito-green text-black font-extrabold text-sm uppercase tracking-wider hover:brightness-110 shadow-[0_4px_25px_rgba(0,177,79,0.35)] active:scale-98 transition duration-200 cursor-pointer inline-flex items-center justify-center gap-2"
+            <a
+              href={isGatewayMode ? "/?view=gadgets" : "/?view=store"}
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  handleNavigatePage(isGatewayMode ? "gadgets" : "store");
+                }
+              }}
+              className="w-full sm:w-auto px-9 py-4 rounded-xl bg-milito-green text-black font-extrabold text-sm uppercase tracking-wider hover:brightness-110 shadow-[0_4px_25px_rgba(0,177,79,0.35)] active:scale-98 transition duration-200 cursor-pointer inline-flex items-center justify-center gap-2 no-underline"
             >
               <span>Shop Gadgets</span>
               <ArrowRight className="w-4 h-4" />
-            </button>
+            </a>
           </motion.div>
 
           {/* Dynamic trust badges/cards with animated bouncing, linear courier delivery, and rotating swap */}
@@ -1390,6 +1328,7 @@ export default function App() {
         {publicProductRoute ? (
           <PublicProductPage
             product={activePublicProduct}
+            isLoading={isResolvingPublicProduct}
             allProducts={config.products}
             trafficSource={publicProductRoute.source}
             onNavigateHome={() =>
@@ -1426,6 +1365,9 @@ export default function App() {
               handleNavigatePage("gadgets");
             }}
             onSelectCategory={(cat) => {
+              try {
+                window.history.pushState({ category: cat }, "", `/?category=${cat}`);
+              } catch (e) {}
               setActiveCategory(cat);
             }}
             onOpenCart={() => setIsCartOpen(true)}
@@ -1509,6 +1451,19 @@ export default function App() {
             initialTargetProduct={swapTargetProduct}
             onClearTargetProduct={() => setSwapTargetProduct(null)}
           />
+        ) : activePage === "easy-buy" ? (
+          <EasyBuySection
+            onBack={() => handleNavigatePage("gadgets")}
+            onExploreStore={() => {
+              setStoreInitialSearch("");
+              setStoreInitialBrand("All");
+              try {
+                sessionStorage.setItem("milito_store_category", "All");
+                sessionStorage.setItem("milito_store_search", "");
+              } catch (e) {}
+              handleNavigatePage("store");
+            }}
+          />
         ) : activePage === "store" ? (
           <StorePage
             products={phoneProducts}
@@ -1539,6 +1494,7 @@ export default function App() {
 
             {/* 2. HOMEPAGE PRODUCT TEASER: Visual Discovery Cards */}
             <HomepageProductTeaser
+              isPrimaryHeading={true}
               onExploreStore={() => {
                 setStoreInitialSearch("");
                 setStoreInitialBrand("All");
@@ -1555,19 +1511,6 @@ export default function App() {
             <SwapDealsSection
               onSwapClick={() => {
                 handleNavigatePage("swap-deals");
-              }}
-            />
-
-            {/* Easy Buy Installment Section (Can't Pay Once? Pay Small Small) */}
-            <EasyBuySection
-              onExploreStore={() => {
-                setStoreInitialSearch("");
-                setStoreInitialBrand("All");
-                try {
-                  sessionStorage.setItem("milito_store_category", "All");
-                  sessionStorage.setItem("milito_store_search", "");
-                } catch (e) {}
-                handleNavigatePage("store");
               }}
             />
 
@@ -1671,9 +1614,10 @@ export default function App() {
             setIsLoginModalOpen(false);
             handleNavigatePage("swap-deals");
           }}
-          onOpenCart={() => {
+          onNavigateEasyBuy={() => {
+            setIsCartOpen(false);
             setIsLoginModalOpen(false);
-            setIsCartOpen(true);
+            handleNavigatePage("easy-buy");
           }}
           onOpenProfile={() => {
             setIsCartOpen(false);

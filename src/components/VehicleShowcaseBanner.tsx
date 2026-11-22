@@ -282,13 +282,19 @@ export default function VehicleShowcaseBanner({
 
           {/* Single Centered Call to Action: Explore Cars */}
           <div className="pt-2 flex items-center justify-center w-full">
-            <button
-              onClick={onExploreVehicles}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-9 py-4 rounded-xl bg-[#10B981] hover:bg-[#0ea372] text-black font-black text-sm uppercase tracking-wider shadow-[0_4px_25px_rgba(16,185,129,0.35)] hover:brightness-110 active:scale-98 transition-all duration-200 cursor-pointer group"
+            <a
+              href="/?view=vehicles"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  onExploreVehicles();
+                }
+              }}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-9 py-4 rounded-xl bg-[#10B981] hover:bg-[#0ea372] text-black font-black text-sm uppercase tracking-wider shadow-[0_4px_25px_rgba(16,185,129,0.35)] hover:brightness-110 active:scale-98 transition-all duration-200 cursor-pointer group no-underline"
             >
               <span>{isGatewayMode ? "EXPLORE CARS" : (config.ctaText || "EXPLORE CARS")}</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-            </button>
+            </a>
           </div>
 
           {/* HIGHLIGHTS / FEATURE PILLS (Centered) */}

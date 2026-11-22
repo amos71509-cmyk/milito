@@ -6,6 +6,7 @@ import { useDiscoveryCards, DiscoveryCardId, STATIC_DISCOVERY_CARD_IMAGES } from
 interface HomepageProductTeaserProps {
   onExploreStore: () => void;
   onSelectCategory: (categoryId: DiscoveryCardId) => void;
+  isPrimaryHeading?: boolean;
 }
 
 const CATEGORIES_LIST: { id: DiscoveryCardId; defaultTitle: string; icon: typeof Smartphone }[] = [
@@ -18,6 +19,7 @@ const CATEGORIES_LIST: { id: DiscoveryCardId; defaultTitle: string; icon: typeof
 export default function HomepageProductTeaser({
   onExploreStore,
   onSelectCategory,
+  isPrimaryHeading = false,
 }: HomepageProductTeaserProps) {
   const shouldReduceMotion = useReducedMotion();
   const { config } = useDiscoveryCards();
@@ -29,15 +31,27 @@ export default function HomepageProductTeaser({
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 sm:mb-12 gap-5">
           <div>
-            <motion.h2
-              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
-              whileInView={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.4, delay: 0.1 }}
-              className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#0F172A] tracking-tight"
-            >
-              Find Your Next Device
-            </motion.h2>
+            {isPrimaryHeading ? (
+              <motion.h1
+                initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
+                whileInView={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.4, delay: 0.1 }}
+                className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#0F172A] tracking-tight"
+              >
+                Find Your Next Device
+              </motion.h1>
+            ) : (
+              <motion.h2
+                initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
+                whileInView={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.4, delay: 0.1 }}
+                className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#0F172A] tracking-tight"
+              >
+                Find Your Next Device
+              </motion.h2>
+            )}
 
             <motion.p
               initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
@@ -75,17 +89,23 @@ export default function HomepageProductTeaser({
             const Icon = item.icon;
 
             return (
-              <div
+              <a
                 key={item.id}
-                onClick={() => onSelectCategory(item.id)}
-                className="group relative bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-gray-200 hover:border-[#00B14F]/50 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col cursor-pointer"
+                href={`/?category=${item.id}`}
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    onSelectCategory(item.id);
+                  }
+                }}
+                className="group relative bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-gray-200 hover:border-[#00B14F]/50 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col cursor-pointer no-underline"
               >
                 {/* 1:1 Aspect Ratio Image Container with explicit mobile height guarantee */}
                 <div className="w-full aspect-square min-h-[145px] relative bg-gray-100 overflow-hidden group-hover:bg-gray-200 transition-colors shrink-0">
                   {imageUrl ? (
                     <img
                       src={imageUrl}
-                      alt={title}
+                      alt={`${title} — Browse verified ${item.id.toUpperCase()} devices at MILITO TECH HOME`}
                       loading="eager"
                       decoding="async"
                       referrerPolicy="no-referrer"
@@ -119,7 +139,7 @@ export default function HomepageProductTeaser({
                     {title}
                   </h3>
                 </div>
-              </div>
+              </a>
             );
           })}
         </div>
@@ -132,16 +152,21 @@ export default function HomepageProductTeaser({
           transition={{ duration: 0.4, delay: 0.25 }}
           className="mt-10 sm:mt-12 text-center"
         >
-          <button
-            type="button"
+          <a
+            href="/?view=store"
             id="homepage-explore-full-store-btn"
-            onClick={onExploreStore}
-            className="group inline-flex items-center justify-center gap-3 bg-[#00B14F] hover:bg-[#009643] text-white px-8 sm:px-10 py-3.5 sm:py-4 rounded-2xl font-extrabold text-sm sm:text-base uppercase tracking-wider shadow-[0_4px_20px_rgba(0,177,79,0.3)] hover:shadow-[0_8px_25px_rgba(0,177,79,0.4)] transition-all duration-200 cursor-pointer active:scale-98"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onExploreStore();
+              }
+            }}
+            className="group inline-flex items-center justify-center gap-3 bg-[#00B14F] hover:bg-[#009643] text-white px-8 sm:px-10 py-3.5 sm:py-4 rounded-2xl font-extrabold text-sm sm:text-base uppercase tracking-wider shadow-[0_4px_20px_rgba(0,177,79,0.3)] hover:shadow-[0_8px_25px_rgba(0,177,79,0.4)] transition-all duration-200 cursor-pointer active:scale-98 no-underline"
           >
             <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]" />
             <span>Explore Full Store</span>
             <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5] group-hover:translate-x-1 transition-transform" />
-          </button>
+          </a>
         </motion.div>
 
       </div>

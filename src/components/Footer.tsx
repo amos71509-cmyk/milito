@@ -92,7 +92,7 @@ export default function Footer({
                 <div className="flex items-center gap-3">
                   <img 
                     src={branding.logoUrl} 
-                    alt="MILITO Logo" 
+                    alt="MILITO TECH HOME Logo" 
                     className="h-14 sm:h-16 md:h-20 max-w-[250px] sm:max-w-[300px] object-contain bg-transparent p-0 border-0 shadow-none"
                   />
                   <span className="font-extrabold text-xl tracking-wider text-white font-sans hidden sm:inline">
@@ -137,9 +137,9 @@ export default function Footer({
 
           {/* Column 2: Quick Links */}
           <div>
-            <h4 className="text-white font-bold text-xs uppercase tracking-widest mb-6 font-sans">
+            <h2 className="text-white font-bold text-xs uppercase tracking-widest mb-6 font-sans">
               {isVehicleExperience ? "Automotive Solutions" : "Device Solutions"}
-            </h4>
+            </h2>
             {isVehicleExperience ? (
               <ul className="space-y-3.5 text-xs font-semibold">
                 <li>
@@ -210,7 +210,7 @@ export default function Footer({
 
           {/* Column 3: Physical Desks Address */}
           <div>
-            <h4 className="text-white font-bold text-xs uppercase tracking-widest mb-6 font-sans">Nigeria Offices</h4>
+            <h2 className="text-white font-bold text-xs uppercase tracking-widest mb-6 font-sans">Nigeria Offices</h2>
             <ul className="space-y-4 text-xs leading-relaxed font-semibold">
               <li className="flex gap-2.5">
                 <MapPin className="w-5 h-5 text-milito-green flex-shrink-0 mt-0.5" />
@@ -235,7 +235,7 @@ export default function Footer({
 
           {/* Column 4: WhatsApp Contacts */}
           <div>
-            <h4 className="text-white font-bold text-xs uppercase tracking-widest mb-6 font-sans">Customer Hotline</h4>
+            <h2 className="text-white font-bold text-xs uppercase tracking-widest mb-6 font-sans">Customer Hotline</h2>
             <ul className="flex flex-col gap-4 text-xs font-semibold">
               <li className="flex items-center gap-2.5 text-gray-300">
                 <Phone className="w-4 h-4 text-milito-green" />
