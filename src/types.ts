@@ -119,6 +119,17 @@ export interface Product {
   categorySlug?: string;
   assignedAccessories?: ProductAccessory[];
   assignedAccessoryIds?: string[];
+
+  // EasyBuy Store Configuration (shared product record, separate financing presentation)
+  easyBuyEnabled?: boolean; // default true for available gadgets unless disabled by admin
+  easyBuyInitialPayment?: number; // optional fixed initial payment in Naira (NGN); if omitted/0, calculated from easyBuyDepositPercent
+  easyBuyDepositPercent?: number; // default 30 (30% of product.price)
+  easyBuyDescription?: string; // customer-friendly EasyBuy description
+  easyBuyDurations?: number[]; // selectable repayment durations configured by admin, e.g. [4, 8, 12]
+  easyBuyFrequency?: "weekly" | "monthly"; // payment frequency, default "weekly"
+  easyBuyFee?: number; // applicable processing/arrangement fee in NGN, default 0
+  easyBuyTerms?: string; // payment terms and collection conditions
+
   createdAt?: string;
   updatedAt?: string;
 }

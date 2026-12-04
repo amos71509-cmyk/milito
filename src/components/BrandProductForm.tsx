@@ -1695,6 +1695,309 @@ export function BrandProductForm({
         </div>
       </div>
 
+      {/* STEP 7: EASYBUY STORE CONFIGURATION (SHARED INVENTORY, SEPARATE PRESENTATION) */}
+      <div className="p-5 bg-[#111827] border border-emerald-500/30 rounded-2xl shadow-xl space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-gray-800">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-[#00B14F]/15 border border-[#00B14F]/40 flex items-center justify-center text-[#00B14F] font-bold text-sm">
+              7
+            </div>
+            <div>
+              <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                <span>EasyBuy Store Configuration</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#00B14F]/20 text-[#00B14F] border border-[#00B14F]/30">
+                  Shared Inventory
+                </span>
+              </h4>
+              <p className="text-xs text-gray-400">
+                Enable this product for EasyBuy and configure its initial payment, repayment durations, fees, and separate EasyBuy description.
+              </p>
+            </div>
+          </div>
+
+          <label className="inline-flex items-center gap-2.5 cursor-pointer select-none bg-gray-900 px-3.5 py-2 rounded-xl border border-gray-700">
+            <input
+              type="checkbox"
+              checked={productForm.easyBuyEnabled !== false}
+              onChange={(e) =>
+                setProductForm((prev) => ({
+                  ...prev,
+                  easyBuyEnabled: e.target.checked,
+                }))
+              }
+              className="w-4 h-4 accent-[#00B14F] rounded cursor-pointer"
+            />
+            <span className="text-xs font-extrabold text-white">
+              {productForm.easyBuyEnabled !== false ? "Enabled on EasyBuy" : "Disabled on EasyBuy"}
+            </span>
+          </label>
+        </div>
+
+        {productForm.easyBuyEnabled !== false && (
+          <div className="space-y-4 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {/* Initial Payment (Fixed Naira Amount) */}
+              <div>
+                <label className="block text-xs font-bold text-gray-300 mb-1">
+                  Custom Initial Payment (₦) <span className="text-gray-500 font-normal">(Optional)</span>
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="500"
+                  placeholder={
+                    Number(productForm.price) > 0
+                      ? `Default (${productForm.easyBuyDepositPercent || 30}%): ${Math.round(
+                          (Number(productForm.price) * (productForm.easyBuyDepositPercent || 30)) / 100
+                        )}`
+                      : "e.g. 120000"
+                  }
+                  value={productForm.easyBuyInitialPayment || ""}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setProductForm((prev) => ({
+                      ...prev,
+                      easyBuyInitialPayment: val > 0 ? val : undefined,
+                    }));
+                  }}
+                  className="w-full bg-gray-900 border border-emerald-500/40 rounded-xl px-3.5 py-2.5 text-xs font-extrabold text-emerald-400 focus:border-[#00B14F] focus:outline-none"
+                />
+                <span className="text-[10px] text-gray-400 mt-1 block">
+                  Shown as the primary INITIAL PAYMENT price in EasyBuy. Leave blank to auto-calculate by deposit %.
+                </span>
+              </div>
+
+              {/* Deposit Percentage Fallback */}
+              <div>
+                <label className="block text-xs font-bold text-gray-300 mb-1">
+                  Initial Deposit Percentage (%)
+                </label>
+                <select
+                  value={productForm.easyBuyDepositPercent || 30}
+                  onChange={(e) =>
+                    setProductForm((prev) => ({
+                      ...prev,
+                      easyBuyDepositPercent: Number(e.target.value) || 30,
+                    }))
+                  }
+                  className="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:border-[#00B14F] focus:outline-none font-bold"
+                >
+                  <option value={20}>20% Initial Payment</option>
+                  <option value={25}>25% Initial Payment</option>
+                  <option value={30}>30% Initial Payment (Standard)</option>
+                  <option value={35}>35% Initial Payment</option>
+                  <option value={40}>40% Initial Payment</option>
+                  <option value={50}>50% Initial Payment</option>
+                  <option value={60}>60% Initial Payment</option>
+                </select>
+                {Number(productForm.price) > 0 && (
+                  <span className="text-[10px] text-emerald-400 font-bold mt-1 block">
+                    Effective Initial Payment:{" "}
+                    {formatNaira(
+                      productForm.easyBuyInitialPayment &&
+                        productForm.easyBuyInitialPayment > 0 &&
+                        productForm.easyBuyInitialPayment < Number(productForm.price)
+                        ? productForm.easyBuyInitialPayment
+                        : Math.round(
+                            (Number(productForm.price) * (productForm.easyBuyDepositPercent || 30)) / 100
+                          )
+                    )}
+                  </span>
+                )}
+              </div>
+
+              {/* Applicable EasyBuy Processing / Arrangement Fee */}
+              <div>
+                <label className="block text-xs font-bold text-gray-300 mb-1">
+                  Applicable EasyBuy Fee (₦)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="500"
+                  placeholder="0 (No extra fee)"
+                  value={productForm.easyBuyFee ?? 0}
+                  onChange={(e) =>
+                    setProductForm((prev) => ({
+                      ...prev,
+                      easyBuyFee: Math.max(0, Number(e.target.value) || 0),
+                    }))
+                  }
+                  className="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:border-[#00B14F] focus:outline-none"
+                />
+                <span className="text-[10px] text-gray-400 mt-1 block">
+                  Disclosed upfront on the EasyBuy product details page.
+                </span>
+              </div>
+            </div>
+
+            {/* Repayment Frequency & Allowed Durations */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-gray-800/80">
+              <div>
+                <label className="block text-xs font-bold text-gray-300 mb-1.5">
+                  Instalment Payment Frequency
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["weekly", "monthly"] as const).map((freq) => {
+                    const isSelected = (productForm.easyBuyFrequency || "weekly") === freq;
+                    return (
+                      <button
+                        key={freq}
+                        type="button"
+                        onClick={() =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            easyBuyFrequency: freq,
+                            easyBuyDurations:
+                              freq === "monthly" ? [1, 2, 3] : [4, 8, 12],
+                          }))
+                        }
+                        className={`px-3 py-2 rounded-xl text-xs font-extrabold border capitalize transition-all cursor-pointer ${
+                          isSelected
+                            ? "bg-[#00B14F] text-black border-[#00B14F]"
+                            : "bg-gray-900 text-gray-300 border-gray-800 hover:border-gray-700"
+                        }`}
+                      >
+                        {freq} Instalments
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-300 mb-1.5">
+                  Selectable Repayment Durations (
+                  {(productForm.easyBuyFrequency || "weekly") === "monthly" ? "Months" : "Weeks"})
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {((productForm.easyBuyFrequency || "weekly") === "monthly"
+                    ? [1, 2, 3, 4, 6]
+                    : [4, 6, 8, 10, 12, 16]
+                  ).map((dur) => {
+                    const currentDurations =
+                      Array.isArray(productForm.easyBuyDurations) &&
+                      productForm.easyBuyDurations.length > 0
+                        ? productForm.easyBuyDurations
+                        : (productForm.easyBuyFrequency || "weekly") === "monthly"
+                        ? [1, 2, 3]
+                        : [4, 8, 12];
+                    const isChecked = currentDurations.includes(dur);
+                    const unitText =
+                      (productForm.easyBuyFrequency || "weekly") === "monthly"
+                        ? dur === 1
+                          ? "Month"
+                          : "Months"
+                        : "Weeks";
+
+                    return (
+                      <button
+                        key={dur}
+                        type="button"
+                        onClick={() => {
+                          let next = isChecked
+                            ? currentDurations.filter((d) => d !== dur)
+                            : [...currentDurations, dur].sort((a, b) => a - b);
+                          if (next.length === 0) next = [dur];
+                          setProductForm((prev) => ({
+                            ...prev,
+                            easyBuyDurations: next,
+                          }));
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1 transition-all cursor-pointer ${
+                          isChecked
+                            ? "bg-[#00B14F]/20 text-[#00B14F] border-[#00B14F]"
+                            : "bg-gray-900 text-gray-400 border-gray-800 hover:text-white"
+                        }`}
+                      >
+                        {isChecked && <Check className="w-3 h-3" />}
+                        <span>
+                          {dur} {unitText}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Separate EasyBuy Customer-Friendly Description */}
+            <div className="space-y-2 pt-2 border-t border-gray-800/80">
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-bold text-gray-300">
+                  EasyBuy-Specific Customer Description{" "}
+                  <span className="text-gray-500 font-normal">
+                    (Separate from regular Shop description)
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const initAmt =
+                      productForm.easyBuyInitialPayment &&
+                      productForm.easyBuyInitialPayment > 0
+                        ? productForm.easyBuyInitialPayment
+                        : Math.round(
+                            ((Number(productForm.price) || 0) *
+                              (productForm.easyBuyDepositPercent || 30)) /
+                              100
+                          );
+                    const autoDesc = `Own this ${productForm.condition || "verified"} ${
+                      productForm.name || "gadget"
+                    } today through MILITO EasyBuy. Pay an initial amount of ${formatNaira(
+                      initAmt
+                    )} after approval, collect your device immediately, and complete the remaining balance through a flexible ${
+                      (productForm.easyBuyFrequency || "weekly") === "monthly"
+                        ? "monthly"
+                        : "weekly"
+                    } instalment plan.`;
+                    setProductForm((prev) => ({
+                      ...prev,
+                      easyBuyDescription: autoDesc,
+                    }));
+                  }}
+                  className="text-[11px] font-bold text-[#00B14F] hover:underline cursor-pointer"
+                >
+                  Auto-Fill EasyBuy Description
+                </button>
+              </div>
+              <textarea
+                rows={2}
+                placeholder="Explain that the customer can obtain this gadget by paying the initial amount after approval and completing the remaining balance through an agreed instalment plan..."
+                value={productForm.easyBuyDescription || ""}
+                onChange={(e) =>
+                  setProductForm((prev) => ({
+                    ...prev,
+                    easyBuyDescription: e.target.value,
+                  }))
+                }
+                className="w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-xs text-white focus:border-[#00B14F] focus:outline-none leading-relaxed"
+              />
+            </div>
+
+            {/* Payment Terms & Collection Conditions */}
+            <div>
+              <label className="block text-xs font-bold text-gray-300 mb-1">
+                EasyBuy Payment Terms & Collection Conditions{" "}
+                <span className="text-gray-500 font-normal">(Optional override)</span>
+              </label>
+              <textarea
+                rows={2}
+                placeholder="Default: Valid ID required for approval. Initial payment is paid after approval. Collect your gadget immediately upon initial payment and complete the remaining balance over your selected repayment period."
+                value={productForm.easyBuyTerms || ""}
+                onChange={(e) =>
+                  setProductForm((prev) => ({
+                    ...prev,
+                    easyBuyTerms: e.target.value,
+                  }))
+                }
+                className="w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-xs text-white focus:border-[#00B14F] focus:outline-none leading-relaxed"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* LIVE PRODUCT PREVIEW CARD */}
       <div className="p-5 bg-[#0A0E1A] border border-emerald-500/30 rounded-2xl shadow-2xl space-y-3">
         <div className="flex items-center justify-between border-b border-gray-800 pb-2">

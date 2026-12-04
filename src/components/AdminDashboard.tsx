@@ -65,6 +65,9 @@ import HomepageDiscoveryCardsManager from "./HomepageDiscoveryCardsManager";
 import AdminAccessoriesManager from "./AdminAccessoriesManager";
 import AdminOrdersManager from "./AdminOrdersManager";
 import AdminImportRequestsManager from "./AdminImportRequestsManager";
+import AdminShopFeaturedCollectionsManager from "./AdminShopFeaturedCollectionsManager";
+import AdminEasyBuyManager from "./AdminEasyBuyManager";
+import AdminCarsShowroomManager from "./AdminCarsShowroomManager";
 import { useBranding } from "../context/BrandingContext";
 import {
   saveAdminActiveTab,
@@ -172,10 +175,10 @@ export default function AdminDashboard({
 
   // Primary Tabs Navigation
   const [activeTab, setActiveTab] = useState<
-    "dashboard" | "products" | "accessories" | "inventory" | "media" | "orders" | "import-requests" | "tradeins" | "tradein-valuations" | "testimonials" | "messages" | "profile" | "branding" | "showcase" | "discovery" | "alerts"
+    "dashboard" | "products" | "shop-collections" | "cars-showroom" | "easybuy-manager" | "accessories" | "inventory" | "media" | "orders" | "import-requests" | "tradeins" | "tradein-valuations" | "testimonials" | "messages" | "profile" | "branding" | "showcase" | "discovery" | "alerts"
   >(() => {
     const saved = getStoredAdminActiveTab();
-    const validTabs = ["dashboard", "products", "accessories", "inventory", "media", "orders", "import-requests", "tradeins", "tradein-valuations", "testimonials", "messages", "profile", "branding", "showcase", "discovery", "alerts"];
+    const validTabs = ["dashboard", "products", "shop-collections", "cars-showroom", "easybuy-manager", "accessories", "inventory", "media", "orders", "import-requests", "tradeins", "tradein-valuations", "testimonials", "messages", "profile", "branding", "showcase", "discovery", "alerts"];
     if (saved && validTabs.includes(saved)) {
       return saved as any;
     }
@@ -1008,6 +1011,9 @@ export default function AdminDashboard({
           {[
             { id: "dashboard", label: "Overview", icon: LayoutDashboard },
             { id: "products", label: "Products Catalog", icon: ShoppingBag, badge: metrics.total },
+            { id: "shop-collections", label: "Shop Featured Collections", icon: Star },
+            { id: "cars-showroom", label: "Cars Hero & Showroom", icon: Car },
+            { id: "easybuy-manager", label: "EasyBuy Store & Plans", icon: Sliders },
             { id: "accessories", label: "Accessories Manager", icon: Package },
             { id: "orders", label: "Orders & Verification", icon: Clock },
             { id: "import-requests", label: "Import Requests", icon: Car },
@@ -1100,6 +1106,9 @@ export default function AdminDashboard({
               <h2 className="text-sm sm:text-base font-black text-white capitalize truncate">
                 {activeTab === "dashboard" && "Dashboard Overview"}
                 {activeTab === "products" && "Smartphone Catalog Storefront"}
+                {activeTab === "shop-collections" && "Shop Featured Collections"}
+                {activeTab === "cars-showroom" && "Cars Showroom Hero Carousel & Featured Vehicles"}
+                {activeTab === "easybuy-manager" && "EasyBuy Store & Instalment Plans"}
                 {activeTab === "accessories" && "Recommended Accessories Manager"}
                 {activeTab === "discovery" && "Homepage Discovery Cards"}
                 {activeTab === "alerts" && "Product Notification Demands"}
@@ -2122,6 +2131,35 @@ export default function AdminDashboard({
           {activeTab === "discovery" && (
             <div className="space-y-6">
               <HomepageDiscoveryCardsManager />
+            </div>
+          )}
+
+          {/* TAB 12: SHOP FEATURED COLLECTIONS MANAGER */}
+          {activeTab === "shop-collections" && (
+            <div className="space-y-6">
+              <AdminShopFeaturedCollectionsManager products={config.products} />
+            </div>
+          )}
+
+          {/* TAB 13: EASYBUY STORE & INSTALMENT PLANS MANAGER */}
+          {activeTab === "easybuy-manager" && (
+            <div className="space-y-6">
+              <AdminEasyBuyManager
+                products={config.products}
+                onUpdateProduct={(updatedProduct) => {
+                  const nextList = config.products.map((p) =>
+                    p.id === updatedProduct.id ? updatedProduct : p
+                  );
+                  onChangeConfig({ ...config, products: nextList });
+                }}
+              />
+            </div>
+          )}
+
+          {/* TAB 14: CARS SHOWROOM HERO CAROUSEL & FEATURED VEHICLES MANAGER */}
+          {activeTab === "cars-showroom" && (
+            <div className="space-y-6">
+              <AdminCarsShowroomManager products={config.products} />
             </div>
           )}
 

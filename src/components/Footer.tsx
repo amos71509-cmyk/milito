@@ -67,7 +67,7 @@ export default function Footer({
   };
 
   return (
-    <footer style={{ backgroundColor: '#1A2025' }} className="hidden md:block border-t border-white/[0.08] pt-12 md:pt-20 pb-24 md:pb-8 text-gray-300 relative">
+    <footer style={{ backgroundColor: '#1A2025' }} className="hidden md:block border-t border-white/[0.08] pt-8 md:pt-14 pb-24 md:pb-8 text-gray-300 relative">
       {clickNotice && (
         <div className="fixed bottom-12 left-1/2 -translate-x-1/2 z-[10000] bg-black/95 text-milito-green text-xs font-black px-4 py-2.5 rounded-full border border-milito-green/50 shadow-[0_4px_30px_rgba(0,177,79,0.35)] tracking-wide flex items-center gap-2 pointer-events-none animate-bounce">
           <div className="w-2.5 h-2.5 rounded-full bg-milito-green animate-ping"></div>
@@ -76,7 +76,7 @@ export default function Footer({
       )}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-16">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 md:gap-10 mb-8 md:mb-12">
           
           {/* Column 1: Brand details */}
           <div className="space-y-6">
@@ -261,17 +261,17 @@ export default function Footer({
         </div>
 
         {/* Payment vectors and disclaimer */}
-        <div className="border-t border-white/[0.08] pt-8 flex flex-col md:flex-row items-center justify-between gap-0 md:gap-6 text-[11px]">
-          <div className="flex flex-wrap items-center gap-4 text-gray-400 font-semibold justify-center">
+        <div className="border-t border-white/[0.08] pt-6 flex flex-col md:flex-row items-center justify-between gap-4 md:gap-6 text-[11px]">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 text-gray-400 font-semibold justify-center">
             <span>ACCEPTED PAYMENTS:</span>
-            <span className="bg-white/5 px-2.5 py-1 rounded border border-white/10 text-white font-mono shadow-sm">VISA</span>
-            <span className="bg-white/5 px-2.5 py-1 rounded border border-white/10 text-white font-mono shadow-sm">MASTERCARD</span>
-            <span className="bg-white/5 px-2.5 py-1 rounded border border-white/10 text-white font-mono shadow-sm">PAYSTACK</span>
-            <span className="bg-white/5 px-2.5 py-1 rounded border border-white/10 text-white font-mono shadow-sm">VERVE</span>
-            <span className="bg-white/5 px-2.5 py-1 rounded border border-white/10 text-white font-mono shadow-sm">BANK TRANSFER</span>
+            <span className="bg-white/5 px-2 py-0.5 rounded border border-white/10 text-white font-mono shadow-sm">VISA</span>
+            <span className="bg-white/5 px-2 py-0.5 rounded border border-white/10 text-white font-mono shadow-sm">MASTERCARD</span>
+            <span className="bg-white/5 px-2 py-0.5 rounded border border-white/10 text-white font-mono shadow-sm">PAYSTACK</span>
+            <span className="bg-white/5 px-2 py-0.5 rounded border border-white/10 text-white font-mono shadow-sm">VERVE</span>
+            <span className="bg-white/5 px-2 py-0.5 rounded border border-white/10 text-white font-mono shadow-sm">BANK TRANSFER</span>
           </div>
 
-          <p className="hidden md:block text-gray-400 text-center md:text-right font-medium">
+          <p className="text-gray-400 text-center md:text-right font-medium">
             © {currentYear} {isVehicleExperience ? "MILITO AUTOMOTIVE" : "MILITO TECH HOME"}. Built for transparent ordering and reliable nationwide delivery. All Rights Reserved.
           </p>
         </div>

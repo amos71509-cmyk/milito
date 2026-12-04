@@ -201,6 +201,38 @@ export function parseFirestoreProductDoc(id: string, data: Record<string, any>):
     categorySlug: data.categorySlug || (isVehicle ? "vehicles" : "phones"),
     assignedAccessories: Array.isArray(data.assignedAccessories) ? data.assignedAccessories : undefined,
     assignedAccessoryIds: Array.isArray(data.assignedAccessoryIds) ? data.assignedAccessoryIds : undefined,
+    easyBuyEnabled:
+      typeof data.easyBuyEnabled === "boolean"
+        ? data.easyBuyEnabled
+        : !isVehicle,
+    easyBuyInitialPayment:
+      typeof data.easyBuyInitialPayment === "number" && data.easyBuyInitialPayment > 0
+        ? Number(data.easyBuyInitialPayment)
+        : undefined,
+    easyBuyDepositPercent:
+      typeof data.easyBuyDepositPercent === "number" && data.easyBuyDepositPercent > 0
+        ? Number(data.easyBuyDepositPercent)
+        : 30,
+    easyBuyDescription:
+      typeof data.easyBuyDescription === "string" && data.easyBuyDescription.trim().length > 0
+        ? data.easyBuyDescription.trim()
+        : undefined,
+    easyBuyDurations:
+      Array.isArray(data.easyBuyDurations) && data.easyBuyDurations.length > 0
+        ? data.easyBuyDurations.map((n: any) => Number(n)).filter((n: number) => n > 0)
+        : [4, 8, 12],
+    easyBuyFrequency:
+      data.easyBuyFrequency === "monthly" || data.easyBuyFrequency === "weekly"
+        ? data.easyBuyFrequency
+        : "weekly",
+    easyBuyFee:
+      typeof data.easyBuyFee === "number" && data.easyBuyFee >= 0
+        ? Number(data.easyBuyFee)
+        : 0,
+    easyBuyTerms:
+      typeof data.easyBuyTerms === "string" && data.easyBuyTerms.trim().length > 0
+        ? data.easyBuyTerms.trim()
+        : undefined,
     createdAt: data.createdAt || "",
     updatedAt: data.updatedAt || ""
   };

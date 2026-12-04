@@ -990,6 +990,38 @@ export class UploadService {
         network: productForm.network || undefined,
         assignedAccessories: productForm.assignedAccessories || editingProduct?.assignedAccessories || [],
         assignedAccessoryIds: productForm.assignedAccessoryIds || editingProduct?.assignedAccessoryIds || [],
+        easyBuyEnabled:
+          typeof productForm.easyBuyEnabled === "boolean"
+            ? productForm.easyBuyEnabled
+            : editingProduct?.easyBuyEnabled !== undefined
+            ? editingProduct.easyBuyEnabled
+            : !isVehicleProduct,
+        easyBuyInitialPayment:
+          typeof productForm.easyBuyInitialPayment === "number" && productForm.easyBuyInitialPayment > 0
+            ? productForm.easyBuyInitialPayment
+            : undefined,
+        easyBuyDepositPercent:
+          typeof productForm.easyBuyDepositPercent === "number" && productForm.easyBuyDepositPercent > 0
+            ? productForm.easyBuyDepositPercent
+            : editingProduct?.easyBuyDepositPercent || 30,
+        easyBuyDescription:
+          productForm.easyBuyDescription !== undefined
+            ? productForm.easyBuyDescription
+            : editingProduct?.easyBuyDescription,
+        easyBuyDurations:
+          Array.isArray(productForm.easyBuyDurations) && productForm.easyBuyDurations.length > 0
+            ? productForm.easyBuyDurations
+            : editingProduct?.easyBuyDurations || [4, 8, 12],
+        easyBuyFrequency:
+          productForm.easyBuyFrequency || editingProduct?.easyBuyFrequency || "weekly",
+        easyBuyFee:
+          typeof productForm.easyBuyFee === "number"
+            ? Math.max(0, productForm.easyBuyFee)
+            : editingProduct?.easyBuyFee ?? 0,
+        easyBuyTerms:
+          productForm.easyBuyTerms !== undefined
+            ? productForm.easyBuyTerms
+            : editingProduct?.easyBuyTerms,
         createdAt: editingProduct?.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
@@ -1052,6 +1084,14 @@ export class UploadService {
         network: completeProduct.network,
         assignedAccessories: completeProduct.assignedAccessories || [],
         assignedAccessoryIds: completeProduct.assignedAccessoryIds || [],
+        easyBuyEnabled: completeProduct.easyBuyEnabled,
+        easyBuyInitialPayment: completeProduct.easyBuyInitialPayment ?? null,
+        easyBuyDepositPercent: completeProduct.easyBuyDepositPercent ?? 30,
+        easyBuyDescription: completeProduct.easyBuyDescription ?? null,
+        easyBuyDurations: completeProduct.easyBuyDurations || [4, 8, 12],
+        easyBuyFrequency: completeProduct.easyBuyFrequency || "weekly",
+        easyBuyFee: completeProduct.easyBuyFee ?? 0,
+        easyBuyTerms: completeProduct.easyBuyTerms ?? null,
         createdAt: completeProduct.createdAt,
         updatedAt: completeProduct.updatedAt,
       };

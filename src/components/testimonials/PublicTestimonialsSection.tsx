@@ -206,45 +206,10 @@ export default function PublicTestimonialsSection({
                     {item.transactionStatus}
                   </span>
                 </div>
-
               </div>
             ))}
           </div>
         )}
-
-        {/* Final Public Section CTA */}
-        <div className="mt-16 bg-gradient-to-r from-[#0F172A] via-[#111C30] to-[#0F172A] border border-gray-800 rounded-3xl p-8 sm:p-10 text-center relative overflow-hidden shadow-2xl">
-          <div className="max-w-2xl mx-auto space-y-3 relative z-10">
-            <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-              Your MILITO Story Could Be Next.
-            </h3>
-            <p className="text-gray-400 text-sm sm:text-base leading-relaxed">
-              Ready to find your next device or swap the one you have? Experience guaranteed quality, fast nationwide delivery, and transparent transactions.
-            </p>
-
-            <div className="pt-4 flex flex-wrap items-center justify-center gap-3">
-              {onExploreDevices && (
-                <button
-                  onClick={onExploreDevices}
-                  className="flex items-center gap-2 px-6 py-3 rounded-xl bg-milito-green hover:bg-emerald-400 text-gray-950 font-bold text-xs uppercase tracking-wider transition-all shadow-lg shadow-milito-green/20"
-                >
-                  <ShoppingBag className="w-4 h-4" />
-                  <span>Explore Devices</span>
-                </button>
-              )}
-
-              {onStartSwap && (
-                <button
-                  onClick={onStartSwap}
-                  className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gray-800 hover:bg-gray-700 text-white font-bold text-xs uppercase tracking-wider border border-gray-700 transition-all"
-                >
-                  <RotateCw className="w-4 h-4 text-milito-green" />
-                  <span>Start a Swap</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
 
       </div>
 

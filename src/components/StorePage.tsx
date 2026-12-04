@@ -1,9 +1,28 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import { Search, X, SlidersHorizontal, Trash2, ShieldCheck, ChevronLeft, ChevronRight, Sparkles, Filter, Check } from "lucide-react";
-import { motion, useReducedMotion, AnimatePresence } from "motion/react";
+import {
+  Search,
+  X,
+  SlidersHorizontal,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
+  Smartphone,
+  Tablet,
+  Laptop,
+  ArrowRight,
+  ArrowLeft,
+} from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
 import { Product } from "../types";
 import ProductCard from "./ProductCard";
 import { searchStoreProducts } from "../utils/searchUtils";
+import {
+  useShopFeaturedCollections,
+  FEATURED_COLLECTION_ORDER,
+  resolveCollectionProducts,
+  matchesGadgetShopCategory,
+  GadgetShopCategory,
+} from "../context/ShopFeaturedCollectionsContext";
 
 interface StorePageProps {
   products: Product[];
@@ -14,7 +33,19 @@ interface StorePageProps {
   initialSearch?: string;
   initialBrand?: string;
   onShareProduct?: (product: Product) => void;
+  onOpenSwapDeals?: () => void;
 }
+
+const BROWSE_CATEGORIES: {
+  id: GadgetShopCategory;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: "iPhone", label: "iPhone", icon: Smartphone },
+  { id: "Android", label: "Android", icon: Smartphone },
+  { id: "Tablets", label: "Tablets", icon: Tablet },
+  { id: "Laptops", label: "Laptops", icon: Laptop },
+];
 
 export default function StorePage({
   products,
@@ -24,12 +55,11 @@ export default function StorePage({
   onQuickAdd,
   initialSearch = "",
   initialBrand = "All",
-  onShareProduct,
 }: StorePageProps) {
-  const shouldReduceMotion = useReducedMotion();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const { config: featuredCollectionsConfig } = useShopFeaturedCollections();
 
-  // Filter & Search States (Hydrate from Session Storage if available for seamless state retention)
+  // Filter & Search States
   const [searchQuery, setSearchQuery] = useState<string>(() => {
     try {
       return sessionStorage.getItem("milito_store_search") || initialSearch;
@@ -86,17 +116,19 @@ export default function StorePage({
     }
   });
 
-  const [priceSort, setPriceSort] = useState<"Default" | "LowToHigh" | "HighToLow" | "Newest">(() => {
-    try {
-      return (sessionStorage.getItem("milito_store_sort") as any) || "Default";
-    } catch {
-      return "Default";
+  const [priceSort, setPriceSort] = useState<"Default" | "LowToHigh" | "HighToLow" | "Newest">(
+    () => {
+      try {
+        return (sessionStorage.getItem("milito_store_sort") as any) || "Default";
+      } catch {
+        return "Default";
+      }
     }
-  });
+  );
 
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
-  const itemsPerPage = 9;
+  const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+  const itemsPerPage = 12;
 
   useEffect(() => {
     if (initialBrand) {
@@ -123,62 +155,64 @@ export default function StorePage({
       sessionStorage.setItem("milito_store_battery", batteryHealthFilter);
       sessionStorage.setItem("milito_store_availability", availabilityFilter);
       sessionStorage.setItem("milito_store_sort", priceSort);
-    } catch (e) {
+    } catch {
       // ignore
     }
-  }, [searchQuery, selectedCategory, conditionFilter, priceRangeFilter, storageFilter, batteryHealthFilter, availabilityFilter, priceSort]);
+  }, [
+    searchQuery,
+    selectedCategory,
+    conditionFilter,
+    priceRangeFilter,
+    storageFilter,
+    batteryHealthFilter,
+    availabilityFilter,
+    priceSort,
+  ]);
 
-  // Separate phone/gadget products
+  // Non-vehicle gadget products
   const phoneProducts = useMemo(() => {
     return products.filter((p) => (p.productType || "phone") !== "vehicle");
   }, [products]);
 
-  // Dynamic list of categories based on actual available stock
-  const dynamicCategories = useMemo(() => {
-    const brandSet = new Set<string>();
-    phoneProducts.forEach((p) => {
-      if (p.brand && p.brand.trim().length > 0) {
-        brandSet.add(p.brand.trim());
-      }
-    });
+  // Resolve published featured collections that have at least 1 selected existing inventory product
+  const publishedFeaturedCollections = useMemo(() => {
+    return FEATURED_COLLECTION_ORDER.map((colId) => {
+      const colConfig = featuredCollectionsConfig.collections[colId];
+      const resolvedProducts = resolveCollectionProducts(colConfig, phoneProducts);
+      return {
+        ...colConfig,
+        products: resolvedProducts,
+      };
+    }).filter((col) => col.published && col.products.length > 0);
+  }, [featuredCollectionsConfig, phoneProducts]);
 
-    const orderedStandard = ["Apple", "Samsung", "Google Pixel", "Tecno", "Infinix", "Redmi", "Xiaomi"];
-    const availableStandard = orderedStandard.filter((b) => brandSet.has(b) || (b === "Apple" && brandSet.has("iPhone")));
-    const others = Array.from(brandSet).filter((b) => !orderedStandard.includes(b) && b !== "iPhone");
+  // Determine whether secondary filters or search or category selection are active
+  const hasSecondaryFilters =
+    conditionFilter !== "All" ||
+    priceRangeFilter !== "All" ||
+    storageFilter !== "All" ||
+    batteryHealthFilter !== "All" ||
+    availabilityFilter !== "All" ||
+    priceSort !== "Default";
 
-    return ["All", ...availableStandard, ...others];
-  }, [phoneProducts]);
+  const isLandingCollectionsMode =
+    selectedCategory === "All" &&
+    searchQuery.trim().length === 0 &&
+    !hasSecondaryFilters &&
+    publishedFeaturedCollections.length > 0;
 
-  // Filter computation
+  // Filter computation for Category / Search / Filter results view
   const filteredProducts = useMemo(() => {
     let list = phoneProducts;
 
-    // 1. Search query (multi-field match across brand, model, storage, specs)
+    // 1. Search query
     if (searchQuery.trim().length > 0) {
       list = searchStoreProducts(list, searchQuery);
     }
 
     // 2. Category / Brand selection
     if (selectedCategory !== "All") {
-      list = list.filter((p) => {
-        const pBrand = (p.brand || "").toLowerCase();
-        const pName = (p.name || "").toLowerCase();
-        const cat = selectedCategory.toLowerCase();
-
-        if (cat === "apple" || cat === "iphone") {
-          return pBrand.includes("apple") || pBrand.includes("iphone") || pName.includes("iphone");
-        }
-        if (cat === "android") {
-          return !pBrand.includes("apple") && !pName.includes("iphone") && !pName.includes("ipad");
-        }
-        if (cat === "samsung") {
-          return pBrand.includes("samsung") || pName.includes("galaxy");
-        }
-        if (cat === "google pixel" || cat === "google") {
-          return pBrand.includes("google") || pBrand.includes("pixel") || pName.includes("pixel");
-        }
-        return pBrand.includes(cat) || pName.includes(cat);
-      });
+      list = list.filter((p) => matchesGadgetShopCategory(p, selectedCategory));
     }
 
     // 3. Condition filter
@@ -218,7 +252,8 @@ export default function StorePage({
         const val = p.batteryHealthValue || p.batteryHealth || "";
         if (batteryHealthFilter === "100%") return val === "100%";
         if (batteryHealthFilter === "95%+") return val === "95%+" || val === "100%";
-        if (batteryHealthFilter === "90%+") return val === "90%+" || val === "95%+" || val === "100%";
+        if (batteryHealthFilter === "90%+")
+          return val === "90%+" || val === "95%+" || val === "100%";
         return true;
       });
     }
@@ -226,10 +261,17 @@ export default function StorePage({
     // 7. Availability filter
     if (availabilityFilter !== "All") {
       list = list.filter((p) => {
-        const isSoldOut = (typeof p.stockQuantity === "number" && p.stockQuantity <= 0) || p.availability === "Sold Out" || p.status === "Sold Out";
+        const isSoldOut =
+          (typeof p.stockQuantity === "number" && p.stockQuantity <= 0) ||
+          p.availability === "Sold Out" ||
+          (p as any).status === "Sold Out";
         if (availabilityFilter === "Sold Out") return isSoldOut;
-        if (availabilityFilter === "Available" || availabilityFilter === "In Stock") return !isSoldOut;
-        if (availabilityFilter === "Few Left") return typeof p.stockQuantity === "number" && p.stockQuantity > 0 && p.stockQuantity <= 3;
+        if (availabilityFilter === "Available" || availabilityFilter === "In Stock")
+          return !isSoldOut;
+        if (availabilityFilter === "Few Left")
+          return (
+            typeof p.stockQuantity === "number" && p.stockQuantity > 0 && p.stockQuantity <= 3
+          );
         return true;
       });
     }
@@ -244,12 +286,30 @@ export default function StorePage({
     }
 
     return list;
-  }, [phoneProducts, searchQuery, selectedCategory, conditionFilter, priceRangeFilter, storageFilter, batteryHealthFilter, availabilityFilter, priceSort]);
+  }, [
+    phoneProducts,
+    searchQuery,
+    selectedCategory,
+    conditionFilter,
+    priceRangeFilter,
+    storageFilter,
+    batteryHealthFilter,
+    availabilityFilter,
+    priceSort,
+  ]);
 
-  // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedCategory, conditionFilter, priceRangeFilter, storageFilter, batteryHealthFilter, availabilityFilter, priceSort]);
+  }, [
+    searchQuery,
+    selectedCategory,
+    conditionFilter,
+    priceRangeFilter,
+    storageFilter,
+    batteryHealthFilter,
+    availabilityFilter,
+    priceSort,
+  ]);
 
   const paginatedProducts = useMemo(() => {
     return filteredProducts.slice(
@@ -263,11 +323,7 @@ export default function StorePage({
   const hasActiveFilters =
     searchQuery.trim().length > 0 ||
     selectedCategory !== "All" ||
-    conditionFilter !== "All" ||
-    priceRangeFilter !== "All" ||
-    storageFilter !== "All" ||
-    batteryHealthFilter !== "All" ||
-    availabilityFilter !== "All";
+    hasSecondaryFilters;
 
   const handleResetAllFilters = useCallback(() => {
     setSearchQuery("");
@@ -281,565 +337,347 @@ export default function StorePage({
     setCurrentPage(1);
   }, []);
 
+  const handleSelectCategory = useCallback((category: string) => {
+    setSelectedCategory((prev) => (prev === category ? "All" : category));
+    setCurrentPage(1);
+  }, []);
+
   return (
-    <div className="min-h-screen bg-gray-50/60 text-[#0F172A]">
-      <h1 className="sr-only">
-        MILITO TECH HOME Store — Verified Brand New &amp; UK Used Smartphones, iPads &amp; Smartwatches
-      </h1>
-      {/* STICKY SHOPPING NAVIGATION TOOLBAR */}
-      <div className="sticky top-16 sm:top-20 z-30 bg-white/95 backdrop-blur-md border-b border-gray-200/90 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.06)] transition-all duration-200 w-full">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 space-y-2 sm:space-y-2.5">
-          
-          {/* Top Row: Search Input + Desktop Quick Filters */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            
-            {/* Search Input Bar */}
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-gray-400 absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                id="store-main-search-input"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search devices, models, specs (e.g. iPhone 14, S24, 256GB)..."
-                className="w-full bg-gray-50 hover:bg-gray-100/90 focus:bg-white border border-gray-250 focus:border-[#00B14F] focus:ring-2 focus:ring-[#00B14F]/20 pl-9 sm:pl-11 pr-9 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-medium text-[#0F172A] placeholder-gray-400 focus:outline-none transition-all shadow-2xs"
-              />
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
+      {/* =====================================================================
+          1. HEADER, 2. SEARCH BAR WITH FILTER ICON & 3. BROWSE CATEGORIES
+         ===================================================================== */}
+      <div className="bg-white border-b border-gray-200/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-6 space-y-5">
+          {/* 1. Header: "Discover Gadgets" + Subtitle */}
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#0F172A]">
+              Discover Gadgets
+            </h1>
+            <p className="text-xs sm:text-sm text-gray-500 mt-1 font-medium">
+              Find the right device for your next upgrade.
+            </p>
+          </div>
+
+          {/* 2. Search Bar with Filter Icon on the Right */}
+          <div className="relative flex items-center">
+            <Search className="w-4 h-4 sm:w-5 sm:h-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              id="store-main-search-input"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search phones, tablets, laptops..."
+              className="w-full bg-[#F8FAFC] hover:bg-gray-100/70 focus:bg-white border border-gray-200 focus:border-[#00B14F] focus:ring-2 focus:ring-[#00B14F]/15 pl-11 pr-20 py-3 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-medium text-[#0F172A] placeholder-gray-400 focus:outline-none transition-all"
+            />
+
+            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
               {searchQuery && (
                 <button
                   type="button"
                   id="store-clear-search-btn"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-black rounded-full hover:bg-gray-200 transition cursor-pointer"
-                  title="Clear Search"
+                  className="p-1.5 text-gray-400 hover:text-gray-700 rounded-xl hover:bg-gray-200/70 transition cursor-pointer"
+                  title="Clear search"
                 >
-                  <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                id="store-filter-icon-btn"
+                onClick={() => setIsFiltersOpen(true)}
+                aria-label="Filter gadgets"
+                title="Filter gadgets"
+                className={`p-2 rounded-xl transition cursor-pointer flex items-center justify-center relative ${
+                  hasSecondaryFilters
+                    ? "bg-[#00B14F] text-white shadow-xs"
+                    : "text-gray-600 hover:text-[#0F172A] hover:bg-gray-200/70"
+                }`}
+              >
+                <SlidersHorizontal className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* 3. Browse Categories: Exactly Four Category Shortcuts (iPhone, Android, Tablets, Laptops) */}
+          <div className="pt-1">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-sm sm:text-base font-extrabold text-[#0F172A] tracking-tight">
+                Browse Categories
+              </h2>
+              {selectedCategory !== "All" && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory("All")}
+                  className="text-xs font-extrabold text-[#00B14F] hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>All Featured Collections</span>
                 </button>
               )}
             </div>
 
-            {/* Desktop Direct Storage Dropdown */}
-            <div className="hidden lg:flex items-center gap-1.5">
-              <div className="relative">
-                <select
-                  id="store-sticky-storage-select"
-                  value={storageFilter}
-                  onChange={(e) => setStorageFilter(e.target.value)}
-                  className={`text-xs font-bold py-2 sm:py-2.5 px-3 rounded-xl sm:rounded-2xl border transition-all cursor-pointer focus:outline-none pr-8 appearance-none shadow-2xs ${
-                    storageFilter !== "All"
-                      ? "bg-[#00B14F] text-white border-[#00B14F] shadow-sm"
-                      : "bg-gray-50 hover:bg-gray-100 text-gray-700 border-gray-250 hover:border-gray-300"
-                  }`}
-                >
-                  <option value="All" className="bg-white text-gray-900">Storage: All</option>
-                  <option value="64GB" className="bg-white text-gray-900">64GB</option>
-                  <option value="128GB" className="bg-white text-gray-900">128GB</option>
-                  <option value="256GB" className="bg-white text-gray-900">256GB</option>
-                  <option value="512GB" className="bg-white text-gray-900">512GB</option>
-                  <option value="1TB" className="bg-white text-gray-900">1TB</option>
-                </select>
-                <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                  <span className={`text-[10px] font-black ${storageFilter !== "All" ? "text-white" : "text-gray-500"}`}>▼</span>
+            <div className="grid grid-cols-4 gap-2.5 sm:gap-4">
+              {BROWSE_CATEGORIES.map((cat) => {
+                const Icon = cat.icon;
+                const isActive =
+                  selectedCategory.toLowerCase() === cat.id.toLowerCase();
+
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    id={`store-cat-${cat.id.toLowerCase()}`}
+                    onClick={() => handleSelectCategory(cat.id)}
+                    className={`group py-3.5 sm:py-4 px-2 sm:px-4 rounded-2xl border transition-all duration-200 flex flex-col items-center justify-center gap-2 cursor-pointer active:scale-[0.98] ${
+                      isActive
+                        ? "bg-[#00B14F] text-white border-[#00B14F] shadow-md shadow-[#00B14F]/20"
+                        : "bg-[#F8FAFC] hover:bg-white text-[#0F172A] border-gray-200/90 hover:border-[#00B14F] hover:shadow-xs"
+                    }`}
+                  >
+                    <Icon
+                      className={`w-5 h-5 sm:w-6 sm:h-6 transition-colors ${
+                        isActive
+                          ? "text-white"
+                          : "text-gray-700 group-hover:text-[#00B14F]"
+                      }`}
+                    />
+                    <span
+                      className={`text-xs sm:text-sm font-extrabold tracking-tight ${
+                        isActive
+                          ? "text-white"
+                          : "text-[#0F172A] group-hover:text-[#00B14F]"
+                      }`}
+                    >
+                      {cat.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* =====================================================================
+          4. MAIN CONTENT: FEATURED COLLECTIONS OR FILTERED CATEGORY CATALOG
+         ===================================================================== */}
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-9">
+        {isLandingCollectionsMode ? (
+          /* FEATURED COLLECTIONS VIEW (Popular iPhones, Popular Android Phones, Featured Tablets, Featured Laptops) */
+          <div className="space-y-8 sm:space-y-11">
+            {publishedFeaturedCollections.map((collection) => (
+              <section
+                key={collection.id}
+                aria-label={collection.title}
+                className="space-y-4"
+              >
+                <div className="flex items-center justify-between border-b border-gray-200/80 pb-3">
+                  <h2 className="text-base sm:text-xl font-black text-[#0F172A] tracking-tight">
+                    {collection.title}
+                  </h2>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory(collection.categoryKey);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="inline-flex items-center gap-1 text-xs sm:text-sm font-extrabold text-gray-600 hover:text-[#00B14F] transition-colors cursor-pointer"
+                  >
+                    <span>View all</span>
+                    <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  </button>
                 </div>
+
+                {/* Simple Product Card Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 items-start">
+                  {collection.products.map((prod) => (
+                    <ProductCard
+                      key={`${collection.id}-${prod.id}`}
+                      product={prod}
+                      isComparing={compareList.some((p) => p.id === prod.id)}
+                      onToggleCompare={onToggleCompare}
+                      onOpenDetails={onOpenDetails}
+                      onQuickAdd={onQuickAdd}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        ) : (
+          /* CATEGORY / SEARCH / FILTERED PRODUCT GRID VIEW */
+          <div>
+            {/* Active View Header Bar */}
+            <div className="bg-white border border-gray-200/90 p-3.5 sm:p-4 rounded-2xl flex flex-wrap justify-between items-center gap-3 mb-6 shadow-2xs">
+              <div className="flex flex-wrap items-center gap-2.5 text-xs text-gray-600 font-bold">
+                {hasActiveFilters && publishedFeaturedCollections.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleResetAllFilters}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-[#0F172A] font-extrabold text-xs transition cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5 text-[#00B14F]" />
+                    <span>Featured Collections</span>
+                  </button>
+                )}
+
+                <span className="text-[#0F172A] font-extrabold text-xs sm:text-sm">
+                  {selectedCategory !== "All"
+                    ? `${selectedCategory} Collection`
+                    : searchQuery.trim()
+                    ? `Search Results for "${searchQuery}"`
+                    : "All Filtered Gadgets"}
+                </span>
+
+                <span className="text-gray-400">·</span>
+
+                <span>
+                  {filteredProducts.length}{" "}
+                  {filteredProducts.length === 1 ? "device" : "devices"}
+                </span>
               </div>
 
-              {/* Desktop Direct Price Dropdown */}
-              <div className="relative">
+              <div className="flex items-center gap-2 ml-auto">
                 <select
-                  id="store-sticky-price-select"
-                  value={priceRangeFilter}
-                  onChange={(e) => setPriceRangeFilter(e.target.value)}
-                  className={`text-xs font-bold py-2 sm:py-2.5 px-3 rounded-xl sm:rounded-2xl border transition-all cursor-pointer focus:outline-none pr-8 appearance-none shadow-2xs ${
-                    priceRangeFilter !== "All"
-                      ? "bg-[#00B14F] text-white border-[#00B14F] shadow-sm"
-                      : "bg-gray-50 hover:bg-gray-100 text-gray-700 border-gray-250 hover:border-gray-300"
-                  }`}
-                >
-                  <option value="All" className="bg-white text-gray-900">Price: All</option>
-                  <option value="under-200k" className="bg-white text-gray-900">Under ₦200,000</option>
-                  <option value="200k-500k" className="bg-white text-gray-900">₦200k–₦500k</option>
-                  <option value="500k-1m" className="bg-white text-gray-900">₦500k–₦1,000,000</option>
-                  <option value="above-1m" className="bg-white text-gray-900">Above ₦1,000,000</option>
-                </select>
-                <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                  <span className={`text-[10px] font-black ${priceRangeFilter !== "All" ? "text-white" : "text-gray-500"}`}>▼</span>
-                </div>
-              </div>
-
-              {/* Desktop Sort Selector */}
-              <div className="relative">
-                <select
-                  id="store-sticky-sort-select"
+                  id="store-sort-select"
                   value={priceSort}
                   onChange={(e) => setPriceSort(e.target.value as any)}
-                  className="bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-250 hover:border-gray-300 text-xs font-bold py-2 sm:py-2.5 px-3 rounded-xl sm:rounded-2xl cursor-pointer focus:outline-none pr-8 appearance-none shadow-2xs"
+                  className="bg-[#F8FAFC] border border-gray-200 rounded-xl px-3 py-1.5 text-xs text-[#0F172A] font-bold focus:outline-none focus:border-[#00B14F] cursor-pointer"
                 >
                   <option value="Default">Sort: Relevant</option>
                   <option value="LowToHigh">Price: Low to High</option>
                   <option value="HighToLow">Price: High to Low</option>
                   <option value="Newest">Newest Arrivals</option>
                 </select>
-                <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                  <span className="text-[10px] font-black text-gray-500">▼</span>
-                </div>
-              </div>
 
-              {/* Desktop Reset Pill (if filters active) */}
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={handleResetAllFilters}
-                  className="flex items-center gap-1 text-xs font-bold text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 px-3 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl transition cursor-pointer shadow-2xs"
-                  title="Reset all search and filters"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Reset</span>
-                </button>
-              )}
-            </div>
-
-            {/* Mobile All-Filters Drawer Toggle Button */}
-            <button
-              type="button"
-              id="store-mobile-filter-btn"
-              onClick={() => setIsMobileFiltersOpen(true)}
-              className={`lg:hidden flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer whitespace-nowrap shadow-2xs ${
-                hasActiveFilters
-                  ? "bg-[#00B14F] text-white border-[#00B14F]"
-                  : "bg-gray-50 text-gray-700 border-gray-250 hover:bg-gray-100"
-              }`}
-            >
-              <Filter className="w-3.5 h-3.5" />
-              <span>Filters</span>
-              {hasActiveFilters && (
-                <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-              )}
-            </button>
-          </div>
-
-          {/* Row 2: Category Navigation Row (All, Apple, Samsung, Google Pixel, etc.) */}
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5 w-full">
-            {dynamicCategories.map((cat) => {
-              const isActive = selectedCategory === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  id={`store-cat-${cat.toLowerCase().replace(/\s+/g, '-')}`}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer shadow-2xs ${
-                    isActive
-                      ? "bg-[#00B14F] text-white border border-[#00B14F] shadow-sm scale-[1.02]"
-                      : "bg-gray-100 hover:bg-gray-200 text-gray-700 hover:text-black border border-gray-200/80 hover:border-gray-300"
-                  }`}
-                >
-                  {cat}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Row 3 (Mobile Only): Ultra-Compact Quick Filter Pills for Storage & Price */}
-          <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-[11px]">
-            
-            {/* Mobile Storage Selector */}
-            <div className="relative flex-shrink-0">
-              <select
-                id="store-mobile-storage-select"
-                value={storageFilter}
-                onChange={(e) => setStorageFilter(e.target.value)}
-                className={`py-1 px-2.5 rounded-lg border font-bold text-[11px] transition-all cursor-pointer focus:outline-none pr-6 appearance-none shadow-2xs ${
-                  storageFilter !== "All"
-                    ? "bg-[#00B14F] text-white border-[#00B14F]"
-                    : "bg-white text-gray-700 border-gray-250"
-                }`}
-              >
-                <option value="All" className="bg-white text-gray-900">Storage: All</option>
-                <option value="64GB" className="bg-white text-gray-900">64GB</option>
-                <option value="128GB" className="bg-white text-gray-900">128GB</option>
-                <option value="256GB" className="bg-white text-gray-900">256GB</option>
-                <option value="512GB" className="bg-white text-gray-900">512GB</option>
-                <option value="1TB" className="bg-white text-gray-900">1TB</option>
-              </select>
-              <div className="absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                <span className={`text-[8px] font-black ${storageFilter !== "All" ? "text-white" : "text-gray-500"}`}>▼</span>
-              </div>
-            </div>
-
-            {/* Mobile Price Range Selector */}
-            <div className="relative flex-shrink-0">
-              <select
-                id="store-mobile-price-select"
-                value={priceRangeFilter}
-                onChange={(e) => setPriceRangeFilter(e.target.value)}
-                className={`py-1 px-2.5 rounded-lg border font-bold text-[11px] transition-all cursor-pointer focus:outline-none pr-6 appearance-none shadow-2xs ${
-                  priceRangeFilter !== "All"
-                    ? "bg-[#00B14F] text-white border-[#00B14F]"
-                    : "bg-white text-gray-700 border-gray-250"
-                }`}
-              >
-                <option value="All" className="bg-white text-gray-900">Price: All</option>
-                <option value="under-200k" className="bg-white text-gray-900">&lt; ₦200k</option>
-                <option value="200k-500k" className="bg-white text-gray-900">₦200k–₦500k</option>
-                <option value="500k-1m" className="bg-white text-gray-900">₦500k–₦1M</option>
-                <option value="above-1m" className="bg-white text-gray-900">&gt; ₦1M</option>
-              </select>
-              <div className="absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                <span className={`text-[8px] font-black ${priceRangeFilter !== "All" ? "text-white" : "text-gray-500"}`}>▼</span>
-              </div>
-            </div>
-
-            {/* Mobile Condition Selector */}
-            <div className="relative flex-shrink-0">
-              <select
-                id="store-mobile-condition-select"
-                value={conditionFilter}
-                onChange={(e) => setConditionFilter(e.target.value)}
-                className={`py-1 px-2.5 rounded-lg border font-bold text-[11px] transition-all cursor-pointer focus:outline-none pr-6 appearance-none shadow-2xs ${
-                  conditionFilter !== "All"
-                    ? "bg-[#00B14F] text-white border-[#00B14F]"
-                    : "bg-white text-gray-700 border-gray-250"
-                }`}
-              >
-                <option value="All" className="bg-white text-gray-900">Condition: All</option>
-                <option value="Brand New" className="bg-white text-gray-900">Brand New</option>
-                <option value="Premium UK Used" className="bg-white text-gray-900">UK Used</option>
-              </select>
-              <div className="absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                <span className={`text-[8px] font-black ${conditionFilter !== "All" ? "text-white" : "text-gray-500"}`}>▼</span>
-              </div>
-            </div>
-
-            {/* Mobile Sort Selector */}
-            <div className="relative flex-shrink-0">
-              <select
-                id="store-mobile-sort-select"
-                value={priceSort}
-                onChange={(e) => setPriceSort(e.target.value as any)}
-                className="py-1 px-2.5 rounded-lg border border-gray-250 bg-white text-gray-700 font-bold text-[11px] transition-all cursor-pointer focus:outline-none pr-6 appearance-none shadow-2xs"
-              >
-                <option value="Default">Sort: Relevant</option>
-                <option value="LowToHigh">Price: Low-High</option>
-                <option value="HighToLow">Price: High-Low</option>
-                <option value="Newest">Newest</option>
-              </select>
-              <div className="absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                <span className="text-[8px] font-black text-gray-500">▼</span>
-              </div>
-            </div>
-
-            {/* Mobile Clear All Filters Button (if active) */}
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={handleResetAllFilters}
-                className="flex-shrink-0 flex items-center gap-1 text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 px-2 py-1 rounded-lg transition cursor-pointer"
-              >
-                <Trash2 className="w-3 h-3" />
-                <span>Reset</span>
-              </button>
-            )}
-
-          </div>
-
-        </div>
-      </div>
-
-      {/* 3. MAIN STORE CATALOGUE LAYOUT */}
-      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-6 sm:py-10">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
-          
-          {/* LEFT SIDEBAR: DESKTOP FILTERS */}
-          <div className="hidden lg:block lg:col-span-1 bg-white border border-gray-200 rounded-3xl p-6 shadow-sm sticky top-52">
-            <div className="flex items-center justify-between pb-4 mb-5 border-b border-gray-150">
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-[#0F172A]" />
-                <span className="text-xs uppercase font-extrabold tracking-wider text-[#0F172A]">Filter Devices</span>
-              </div>
-
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  id="store-reset-desktop-filters-btn"
-                  onClick={handleResetAllFilters}
-                  className="text-[10px] uppercase font-bold text-red-600 hover:text-red-700 flex items-center gap-1 cursor-pointer transition"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Reset All</span>
-                </button>
-              )}
-            </div>
-
-            {/* FILTER CONTROLS */}
-            <div className="space-y-6 text-xs">
-              
-              {/* Condition */}
-              <div>
-                <h2 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2.5 text-[11px]">
-                  Condition
-                </h2>
-                <div className="space-y-2">
-                  {["All", "Brand New", "Premium UK Used"].map((cond) => (
-                    <label key={cond} className="flex items-center gap-2 font-semibold text-gray-700 hover:text-black cursor-pointer select-none">
-                      <input
-                        type="radio"
-                        name="store-cond"
-                        checked={conditionFilter === cond}
-                        onChange={() => setConditionFilter(cond)}
-                        className="w-3.5 h-3.5 text-[#00B14F] accent-[#00B14F] cursor-pointer"
-                      />
-                      <span>{cond}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* Price Range */}
-              <div>
-                <h2 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2.5 text-[11px]">
-                  Price Range
-                </h2>
-                <div className="space-y-2">
-                  {[
-                    { label: "Show All Prices", id: "All" },
-                    { label: "Under ₦200,000", id: "under-200k" },
-                    { label: "₦200,000–₦500,000", id: "200k-500k" },
-                    { label: "₦500,000–₦1,000,000", id: "500k-1m" },
-                    { label: "Above ₦1,000,000", id: "above-1m" },
-                  ].map((pr) => (
-                    <label key={pr.id} className="flex items-center gap-2 font-semibold text-gray-700 hover:text-black cursor-pointer select-none">
-                      <input
-                        type="radio"
-                        name="store-price"
-                        checked={priceRangeFilter === pr.id}
-                        onChange={() => setPriceRangeFilter(pr.id)}
-                        className="w-3.5 h-3.5 text-[#00B14F] accent-[#00B14F] cursor-pointer"
-                      />
-                      <span>{pr.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* Storage */}
-              <div>
-                <h2 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2.5 text-[11px]">
-                  Storage Capacity
-                </h2>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {["All", "64GB", "128GB", "256GB", "512GB", "1TB"].map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setStorageFilter(st)}
-                      className={`py-1.5 rounded-lg border font-bold text-[11px] transition cursor-pointer ${
-                        storageFilter === st
-                          ? "bg-[#00B14F] text-white border-[#00B14F]"
-                          : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
-                      }`}
-                    >
-                      {st}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Availability */}
-              <div>
-                <h2 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2.5 text-[11px]">
-                  Stock Availability
-                </h2>
-                <div className="space-y-2">
-                  {[
-                    { label: "All Items", id: "All" },
-                    { label: "Available (In Stock)", id: "Available" },
-                    { label: "Few Left", id: "Few Left" },
-                    { label: "Out of Stock", id: "Sold Out" },
-                  ].map((av) => (
-                    <label key={av.id} className="flex items-center gap-2 font-semibold text-gray-700 hover:text-black cursor-pointer select-none">
-                      <input
-                        type="radio"
-                        name="store-avail"
-                        checked={availabilityFilter === av.id}
-                        onChange={() => setAvailabilityFilter(av.id)}
-                        className="w-3.5 h-3.5 text-[#00B14F] accent-[#00B14F] cursor-pointer"
-                      />
-                      <span>{av.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* Battery Health */}
-              <div>
-                <h2 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2.5 text-[11px]">
-                  Battery Health
-                </h2>
-                <div className="space-y-2">
-                  {[
-                    { label: "Show All", id: "All" },
-                    { label: "90%+ (Good Health)", id: "90%+" },
-                    { label: "95%+ (Excellent)", id: "95%+" },
-                    { label: "100% (Maximum Cap)", id: "100%" },
-                  ].map((bh) => (
-                    <label key={bh.id} className="flex items-center gap-2 font-semibold text-gray-700 hover:text-black cursor-pointer select-none">
-                      <input
-                        type="radio"
-                        name="store-battery"
-                        checked={batteryHealthFilter === bh.id}
-                        onChange={() => setBatteryHealthFilter(bh.id)}
-                        className="w-3.5 h-3.5 text-[#00B14F] accent-[#00B14F] cursor-pointer"
-                      />
-                      <span>{bh.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-            </div>
-          </div>
-
-          {/* RIGHT COLUMN: PRODUCT CATALOGUE GRID */}
-          <div className="lg:col-span-3">
-            
-            {/* Toolbar: Result Count & Sort Options */}
-            <div className="bg-white border border-gray-200 p-4 rounded-2xl flex flex-col sm:flex-row justify-between items-center gap-3 mb-6 shadow-xs">
-              <div className="flex items-center gap-2 text-xs text-gray-600 font-bold">
-                <span>
-                  {filteredProducts.length === 0
-                    ? "0 devices matching criteria"
-                    : `Showing ${Math.min(filteredProducts.length, (currentPage - 1) * itemsPerPage + 1)}–${Math.min(filteredProducts.length, currentPage * itemsPerPage)} of ${filteredProducts.length} verified devices`}
-                </span>
-                {searchQuery && (
-                  <span className="text-[#00B14F] bg-[#00B14F]/10 px-2 py-0.5 rounded-md text-[10px]">
-                    "{searchQuery}"
-                  </span>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={handleResetAllFilters}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold transition cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Reset</span>
+                  </button>
                 )}
               </div>
-
-              {/* Sort selector */}
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <span className="text-xs font-bold text-gray-500 whitespace-nowrap">Sort By:</span>
-                <select
-                  id="store-sort-select"
-                  value={priceSort}
-                  onChange={(e) => setPriceSort(e.target.value as any)}
-                  className="bg-gray-50 border border-gray-250 rounded-xl px-3 py-1.5 text-xs text-gray-900 font-bold focus:outline-none focus:border-[#00B14F] cursor-pointer w-full sm:w-44"
-                >
-                  <option value="Default">Most Relevant</option>
-                  <option value="LowToHigh">Price: Low to High</option>
-                  <option value="HighToLow">Price: High to Low</option>
-                  <option value="Newest">Newest Arrivals</option>
-                </select>
-              </div>
             </div>
 
-            {/* EMPTY STATE */}
+            {/* Empty State */}
             {filteredProducts.length === 0 ? (
-              <div className="bg-white rounded-3xl py-16 sm:py-20 px-6 sm:px-8 border border-gray-200 text-center shadow-sm">
-                <div className="w-16 h-16 bg-gray-100 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-gray-200">
-                  <Search className="w-7 h-7 text-gray-400" />
+              <div className="bg-white rounded-3xl py-16 px-6 border border-gray-200 text-center shadow-2xs">
+                <div className="w-14 h-14 bg-gray-100 rounded-2xl flex items-center justify-center mx-auto mb-3 border border-gray-200">
+                  <Search className="w-6 h-6 text-gray-400" />
                 </div>
-                
-                <h2 className="text-xl font-extrabold text-[#0F172A]">
+
+                <h2 className="text-lg font-extrabold text-[#0F172A]">
                   No devices found
                 </h2>
-                
-                <p className="text-xs sm:text-sm text-gray-500 mt-2 max-w-md mx-auto leading-relaxed">
-                  Try another model, brand or search term.
+
+                <p className="text-xs sm:text-sm text-gray-500 mt-1.5 max-w-md mx-auto">
+                  Try another category, model, or search term.
                 </p>
 
-                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <div className="mt-5">
                   <button
                     type="button"
                     id="store-empty-clear-search-btn"
                     onClick={handleResetAllFilters}
-                    className="px-6 py-3 rounded-xl bg-[#00B14F] hover:bg-[#009643] text-white text-xs font-extrabold uppercase tracking-wider transition cursor-pointer shadow-sm active:scale-98"
+                    className="px-5 py-2.5 rounded-xl bg-[#00B14F] hover:bg-[#009643] text-white text-xs font-extrabold transition cursor-pointer shadow-xs"
                   >
-                    Clear Search & Filters
+                    Back to Featured Collections
                   </button>
                 </div>
               </div>
             ) : (
-              /* REAL PRODUCT CATALOGUE GRID */
-              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5 items-start">
-                {paginatedProducts.map((prod) => (
-                  <ProductCard
-                    key={prod.id}
-                    product={prod}
-                    isComparing={compareList.some((p) => p.id === prod.id)}
-                    onToggleCompare={onToggleCompare}
-                    onOpenDetails={onOpenDetails}
-                    onQuickAdd={onQuickAdd}
-                  />
-                ))}
-              </div>
-            )}
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 items-start">
+                  {paginatedProducts.map((prod) => (
+                    <ProductCard
+                      key={prod.id}
+                      product={prod}
+                      isComparing={compareList.some((p) => p.id === prod.id)}
+                      onToggleCompare={onToggleCompare}
+                      onOpenDetails={onOpenDetails}
+                      onQuickAdd={onQuickAdd}
+                    />
+                  ))}
+                </div>
 
-            {/* PAGINATION CONTROLS */}
-            {totalPages > 1 && (
-              <div className="mt-10 sm:mt-12 flex items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-                  disabled={currentPage === 1}
-                  className={`p-2.5 rounded-xl border transition-all ${
-                    currentPage === 1
-                      ? "bg-gray-100 text-gray-300 border-gray-200 cursor-not-allowed"
-                      : "bg-white text-gray-700 border-gray-250 hover:bg-gray-100 hover:text-black cursor-pointer shadow-xs"
-                  }`}
-                  title="Previous Page"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-
-                {Array.from({ length: totalPages }).map((_, i) => {
-                  const pageNum = i + 1;
-                  return (
+                {/* Pagination Controls */}
+                {totalPages > 1 && (
+                  <div className="mt-10 flex items-center justify-center gap-2">
                     <button
-                      key={pageNum}
                       type="button"
-                      onClick={() => setCurrentPage(pageNum)}
-                      className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border font-bold text-xs transition-all cursor-pointer ${
-                        currentPage === pageNum
-                          ? "bg-[#0F172A] text-white border-[#0F172A] shadow-sm"
-                          : "bg-white text-gray-700 border-gray-250 hover:bg-gray-100 hover:text-black shadow-xs"
+                      onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                      disabled={currentPage === 1}
+                      className={`p-2.5 rounded-xl border transition-all ${
+                        currentPage === 1
+                          ? "bg-gray-100 text-gray-300 border-gray-200 cursor-not-allowed"
+                          : "bg-white text-gray-700 border-gray-200 hover:bg-gray-100 cursor-pointer"
                       }`}
+                      title="Previous Page"
                     >
-                      {pageNum}
+                      <ChevronLeft className="w-4 h-4" />
                     </button>
-                  );
-                })}
 
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
-                  disabled={currentPage === totalPages}
-                  className={`p-2.5 rounded-xl border transition-all ${
-                    currentPage === totalPages
-                      ? "bg-gray-100 text-gray-300 border-gray-200 cursor-not-allowed"
-                      : "bg-white text-gray-700 border-gray-250 hover:bg-gray-100 hover:text-black cursor-pointer shadow-xs"
-                  }`}
-                  title="Next Page"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
+                    {Array.from({ length: totalPages }).map((_, i) => {
+                      const pageNum = i + 1;
+                      return (
+                        <button
+                          key={pageNum}
+                          type="button"
+                          onClick={() => setCurrentPage(pageNum)}
+                          className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border font-bold text-xs transition-all cursor-pointer tabular-nums ${
+                            currentPage === pageNum
+                              ? "bg-[#0F172A] text-white border-[#0F172A]"
+                              : "bg-white text-gray-700 border-gray-200 hover:bg-gray-100"
+                          }`}
+                        >
+                          {pageNum}
+                        </button>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCurrentPage((prev) => Math.min(prev + 1, totalPages))
+                      }
+                      disabled={currentPage === totalPages}
+                      className={`p-2.5 rounded-xl border transition-all ${
+                        currentPage === totalPages
+                          ? "bg-gray-100 text-gray-300 border-gray-200 cursor-not-allowed"
+                          : "bg-white text-gray-700 border-gray-200 hover:bg-gray-100 cursor-pointer"
+                      }`}
+                      title="Next Page"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </>
             )}
-
           </div>
-        </div>
+        )}
       </div>
 
-      {/* MOBILE FILTERS MODAL DRAWER */}
+      {/* =====================================================================
+          FILTER DRAWER MODAL (Opened from the Search Bar Filter Icon)
+         ===================================================================== */}
       <AnimatePresence>
-        {isMobileFiltersOpen && (
+        {isFiltersOpen && (
           <div className="fixed inset-0 z-50 overflow-hidden flex justify-end">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setIsMobileFiltersOpen(false)}
+              onClick={() => setIsFiltersOpen(false)}
               className="absolute inset-0 bg-black/60 backdrop-blur-xs"
             />
 
@@ -847,38 +685,84 @@ export default function StorePage({
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
+              transition={{ type: "spring", damping: 25, stiffness: 220 }}
               className="relative w-full max-w-sm bg-white h-full shadow-2xl p-6 overflow-y-auto z-10 flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between pb-4 mb-5 border-b border-gray-200">
                   <div className="flex items-center gap-2">
                     <SlidersHorizontal className="w-4 h-4 text-[#0F172A]" />
-                    <span className="text-sm font-extrabold uppercase tracking-wider text-[#0F172A]">Filters</span>
+                    <span className="text-sm font-extrabold uppercase tracking-wider text-[#0F172A]">
+                      Filter & Sort Gadgets
+                    </span>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setIsMobileFiltersOpen(false)}
-                    className="p-1.5 rounded-full bg-gray-100 text-gray-600 hover:text-black"
+                    onClick={() => setIsFiltersOpen(false)}
+                    className="p-1.5 rounded-full bg-gray-100 text-gray-600 hover:text-black cursor-pointer"
                   >
                     <X className="w-5 h-5" />
                   </button>
                 </div>
 
-                {/* Mobile Filter Controls */}
                 <div className="space-y-6 text-xs">
+                  {/* Category */}
+                  <div>
+                    <h4 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2.5">
+                      Category
+                    </h4>
+                    <div className="grid grid-cols-2 gap-2">
+                      {["All", "iPhone", "Android", "Tablets", "Laptops"].map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setSelectedCategory(cat)}
+                          className={`py-2 px-3 rounded-xl border font-bold text-xs transition cursor-pointer ${
+                            selectedCategory === cat
+                              ? "bg-[#00B14F] text-white border-[#00B14F]"
+                              : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
+                          }`}
+                        >
+                          {cat === "All" ? "All Categories" : cat}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Sort Order */}
+                  <div>
+                    <h4 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2">
+                      Sort By
+                    </h4>
+                    <select
+                      value={priceSort}
+                      onChange={(e) => setPriceSort(e.target.value as any)}
+                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-bold text-[#0F172A] focus:outline-none focus:border-[#00B14F]"
+                    >
+                      <option value="Default">Most Relevant</option>
+                      <option value="LowToHigh">Price: Low to High</option>
+                      <option value="HighToLow">Price: High to Low</option>
+                      <option value="Newest">Newest Arrivals</option>
+                    </select>
+                  </div>
+
                   {/* Condition */}
                   <div>
-                    <h4 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2">Condition</h4>
+                    <h4 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2">
+                      Condition
+                    </h4>
                     <div className="space-y-2">
                       {["All", "Brand New", "Premium UK Used"].map((cond) => (
-                        <label key={cond} className="flex items-center gap-2 font-semibold text-gray-700">
+                        <label
+                          key={cond}
+                          className="flex items-center gap-2 font-semibold text-gray-700 cursor-pointer"
+                        >
                           <input
                             type="radio"
-                            name="mob-cond"
+                            name="drawer-cond"
                             checked={conditionFilter === cond}
                             onChange={() => setConditionFilter(cond)}
-                            className="text-[#00B14F] accent-[#00B14F]"
+                            className="w-4 h-4 text-[#00B14F] accent-[#00B14F]"
                           />
                           <span>{cond}</span>
                         </label>
@@ -888,22 +772,27 @@ export default function StorePage({
 
                   {/* Price Range */}
                   <div>
-                    <h4 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2">Price Range</h4>
+                    <h4 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2">
+                      Price Range
+                    </h4>
                     <div className="space-y-2">
                       {[
-                        { label: "Show All Prices", id: "All" },
+                        { label: "All Prices", id: "All" },
                         { label: "Under ₦200,000", id: "under-200k" },
                         { label: "₦200,000–₦500,000", id: "200k-500k" },
                         { label: "₦500,000–₦1,000,000", id: "500k-1m" },
                         { label: "Above ₦1,000,000", id: "above-1m" },
                       ].map((pr) => (
-                        <label key={pr.id} className="flex items-center gap-2 font-semibold text-gray-700">
+                        <label
+                          key={pr.id}
+                          className="flex items-center gap-2 font-semibold text-gray-700 cursor-pointer"
+                        >
                           <input
                             type="radio"
-                            name="mob-price"
+                            name="drawer-price"
                             checked={priceRangeFilter === pr.id}
                             onChange={() => setPriceRangeFilter(pr.id)}
-                            className="text-[#00B14F] accent-[#00B14F]"
+                            className="w-4 h-4 text-[#00B14F] accent-[#00B14F]"
                           />
                           <span>{pr.label}</span>
                         </label>
@@ -911,16 +800,18 @@ export default function StorePage({
                     </div>
                   </div>
 
-                  {/* Storage */}
+                  {/* Storage Capacity */}
                   <div>
-                    <h4 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2">Storage</h4>
+                    <h4 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2">
+                      Storage Capacity
+                    </h4>
                     <div className="grid grid-cols-3 gap-2">
                       {["All", "64GB", "128GB", "256GB", "512GB", "1TB"].map((st) => (
                         <button
                           key={st}
                           type="button"
                           onClick={() => setStorageFilter(st)}
-                          className={`py-1.5 rounded-lg border font-bold text-xs ${
+                          className={`py-2 rounded-lg border font-bold text-xs transition cursor-pointer ${
                             storageFilter === st
                               ? "bg-[#00B14F] text-white border-[#00B14F]"
                               : "bg-gray-50 text-gray-700 border-gray-200"
@@ -934,7 +825,9 @@ export default function StorePage({
 
                   {/* Availability */}
                   <div>
-                    <h4 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2">Availability</h4>
+                    <h4 className="font-extrabold text-[#0F172A] uppercase tracking-wider mb-2">
+                      Availability
+                    </h4>
                     <div className="space-y-2">
                       {[
                         { label: "All Items", id: "All" },
@@ -942,46 +835,46 @@ export default function StorePage({
                         { label: "Few Left", id: "Few Left" },
                         { label: "Out of Stock", id: "Sold Out" },
                       ].map((av) => (
-                        <label key={av.id} className="flex items-center gap-2 font-semibold text-gray-700">
+                        <label
+                          key={av.id}
+                          className="flex items-center gap-2 font-semibold text-gray-700 cursor-pointer"
+                        >
                           <input
                             type="radio"
-                            name="mob-avail"
+                            name="drawer-avail"
                             checked={availabilityFilter === av.id}
                             onChange={() => setAvailabilityFilter(av.id)}
-                            className="text-[#00B14F] accent-[#00B14F]"
+                            className="w-4 h-4 text-[#00B14F] accent-[#00B14F]"
                           />
                           <span>{av.label}</span>
                         </label>
                       ))}
                     </div>
                   </div>
-
                 </div>
               </div>
 
-              {/* Actions */}
-              <div className="pt-6 border-t border-gray-200 flex gap-3">
+              {/* Footer Action Buttons */}
+              <div className="pt-6 border-t border-gray-200 flex items-center gap-3 mt-6">
                 <button
                   type="button"
                   onClick={handleResetAllFilters}
-                  className="flex-1 py-3 rounded-xl border border-gray-200 font-bold text-gray-700 hover:bg-gray-50"
+                  className="w-1/2 py-3 rounded-xl border border-gray-300 font-bold text-xs text-gray-700 hover:bg-gray-100 transition cursor-pointer"
                 >
-                  Reset
+                  Reset All
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsMobileFiltersOpen(false)}
-                  className="flex-1 py-3 rounded-xl bg-[#00B14F] text-white font-bold"
+                  onClick={() => setIsFiltersOpen(false)}
+                  className="w-1/2 py-3 rounded-xl bg-[#00B14F] text-white font-extrabold text-xs hover:bg-[#009643] transition shadow-sm cursor-pointer"
                 >
-                  Apply
+                  Apply Filters
                 </button>
               </div>
-
             </motion.div>
           </div>
         )}
       </AnimatePresence>
-
     </div>
   );
 }

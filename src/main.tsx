@@ -6,6 +6,8 @@ import { BrandingProvider } from './context/BrandingContext.tsx';
 import { VehicleShowcaseProvider } from './context/VehicleShowcaseContext.tsx';
 import { DiscoveryCardsProvider } from './context/DiscoveryCardsContext.tsx';
 import { CustomerAuthProvider } from './context/CustomerAuthContext.tsx';
+import { ShopFeaturedCollectionsProvider } from './context/ShopFeaturedCollectionsContext.tsx';
+import { CarsShowroomProvider } from './context/CarsShowroomContext.tsx';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -13,7 +15,11 @@ createRoot(document.getElementById('root')!).render(
       <BrandingProvider>
         <VehicleShowcaseProvider>
           <DiscoveryCardsProvider>
-            <App />
+            <ShopFeaturedCollectionsProvider>
+              <CarsShowroomProvider>
+                <App />
+              </CarsShowroomProvider>
+            </ShopFeaturedCollectionsProvider>
           </DiscoveryCardsProvider>
         </VehicleShowcaseProvider>
       </BrandingProvider>

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
-import { ShoppingCart, CreditCard, Menu, X, User, Trash2, LogIn, LogOut, Check, Search, ShieldCheck, Car, Sparkles, ArrowRight, Plus, Lock, Package } from "lucide-react";
+import { ShoppingCart, CreditCard, Menu, X, User, Trash2, LogIn, LogOut, Check, Search, ShieldCheck, Car, Sparkles, ArrowRight, Plus, Lock, Package, Bell, RefreshCw, Zap } from "lucide-react";
 import { CartItem, Product, ProductAccessory, resolveImageUrl } from "../types";
 import { useBranding } from "../context/BrandingContext";
 import { lockBodyScroll, unlockBodyScroll } from "../utils/scrollRetention";
@@ -60,11 +60,15 @@ export default function Header({
   const [localIsCartOpen, setLocalIsCartOpen] = useState(false);
   const [localIsLoginModalOpen, setLocalIsLoginModalOpen] = useState(false);
 
-  // Search State
+  // Search & Notification State
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(true);
+  const [accountTab, setAccountTab] = useState<"profile" | "orders" | "swaps" | "easybuy">("profile");
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const notificationsRef = useRef<HTMLDivElement>(null);
 
   const isCartOpen = controlledIsCartOpen !== undefined ? controlledIsCartOpen : localIsCartOpen;
   const setIsCartOpen = (open: boolean) => {
@@ -194,16 +198,20 @@ export default function Header({
     );
   };
 
-  // Click outside and escape key handler for search dropdown
+  // Click outside and escape key handler for search & notifications dropdown
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
         setIsSearchOpen(false);
       }
+      if (notificationsRef.current && !notificationsRef.current.contains(e.target as Node)) {
+        setIsNotificationsOpen(false);
+      }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setIsSearchOpen(false);
+        setIsNotificationsOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -214,15 +222,18 @@ export default function Header({
     };
   }, []);
 
-  // Filter products for immediate search results (strictly scoped to current experience)
+  // Filter products for immediate search results
   const isVehicleExperience = activePage === "vehicles";
+  const isHomepageView = activePage === "gateway" || activePage === "gadgets";
+  const cartItemCount = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
 
   const scopedProducts = useMemo(() => {
     if (!products || products.length === 0) return [];
+    if (isHomepageView) return products;
     return products.filter((p) =>
       isVehicleExperience ? p.productType === "vehicle" : (p.productType || "phone") !== "vehicle"
     );
-  }, [products, isVehicleExperience]);
+  }, [products, isVehicleExperience, isHomepageView]);
 
   const searchResults = useMemo(() => {
     if (!searchQuery.trim() || scopedProducts.length === 0) return [];
@@ -235,7 +246,7 @@ export default function Header({
     if (onSelectProduct) {
       onSelectProduct(product);
     } else if (onNavigatePage) {
-      if (isVehicleExperience) {
+      if (product.productType === "vehicle" || isVehicleExperience) {
         onNavigatePage("vehicles");
       } else {
         onNavigatePage("store");
@@ -251,6 +262,9 @@ export default function Header({
     setIsSearchOpen(false);
 
     if (isVehicleExperience && onNavigatePage) {
+      try {
+        sessionStorage.setItem("milito_vehicle_search", query);
+      } catch {}
       onNavigatePage("vehicles", "vehicles-catalog");
     } else if (onExecuteSearch) {
       onExecuteSearch(query);
@@ -316,6 +330,8 @@ export default function Header({
     if (taps === 1) {
       if (isCategoryMode && onNavigateHome) {
         onNavigateHome();
+      } else if (onNavigatePage) {
+        onNavigatePage("gadgets", "hero");
       } else {
         onScrollToSection("hero");
       }
@@ -376,7 +392,7 @@ export default function Header({
   const handleNavClick = (sectionId: string, pageTarget?: "gateway" | "gadgets" | "store" | "vehicles" | "swap-deals" | "easy-buy") => {
     if (pageTarget === "gateway") {
       if (onNavigatePage) {
-        onNavigatePage("gateway");
+        onNavigatePage("gadgets", "hero");
       }
       return;
     }
@@ -427,18 +443,18 @@ export default function Header({
 
   const navLinks = isVehicleExperience
     ? [
-        { label: "← Main Carousel", sectionId: "", page: "gateway" },
+        { label: "Home", sectionId: "hero", page: "gadgets" },
         { label: "Vehicle Catalog", sectionId: "vehicles-catalog", page: "vehicles" },
         { label: "Customs Estimator", sectionId: "vehicle-import", page: "vehicles" },
         { label: "Buying Steps", sectionId: "car-buying-steps", page: "vehicles" },
+        { label: "Shop Gadgets", sectionId: "store", page: "store" },
       ]
     : [
-        { label: "← Main Carousel", sectionId: "", page: "gateway" },
         { label: "Home", sectionId: "hero", page: "gadgets" },
-        { label: "Store", sectionId: "store", page: "store" },
+        { label: "Shop", sectionId: "store", page: "store" },
+        { label: "EasyBuy", sectionId: "easy-buy", page: "easy-buy" },
+        { label: "Cars", sectionId: "vehicles-catalog", page: "vehicles" },
         { label: "Trade-In", sectionId: "trade-in", page: "swap-deals" },
-        { label: "Easy Buy", sectionId: "easy-buy", page: "easy-buy" },
-        { label: "Quality Check", sectionId: "how-it-works", page: "gadgets" },
       ];
 
   return (
@@ -450,10 +466,10 @@ export default function Header({
         </div>
       )}
 
-      {/* Sticky Header with Logo on left, Prominent Search in center, and Controls on right */}
-      <header className="sticky top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-gray-150/90 shadow-[0_2px_12px_rgba(0,0,0,0.04)] transition-all duration-300 w-full">
+      {/* Sticky Header with Logo on left, Prominent Search Bar, Cart, Account, and Menu */}
+      <header className={`${activePage === "easy-buy" && !isCategoryMode ? "hidden" : "sticky top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-gray-150/90 shadow-[0_2px_12px_rgba(0,0,0,0.04)] transition-all duration-300 w-full"}`}>
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-2 sm:gap-4 h-16 sm:h-20 py-1.5 sm:py-2">
+          <div className="flex items-center justify-between gap-2 sm:gap-4 h-15 sm:h-20 py-1.5 sm:py-2">
             
             {/* Top-Left: MILITO Logo */}
             <div 
@@ -472,7 +488,7 @@ export default function Header({
                     src={resolveImageUrl(branding.logoUrl, { width: 420 })} 
                     alt="MILITO TECH HOME Logo" 
                     onError={() => setLogoFailed(true)}
-                    className="h-14 sm:h-[72px] md:h-[76px] max-w-[180px] sm:max-w-[260px] md:max-w-[320px] w-auto object-contain bg-transparent p-0 border-0 shadow-none mix-blend-multiply scale-110 sm:scale-125 origin-left transition-all duration-200 pointer-events-none"
+                    className="h-12 sm:h-[68px] md:h-[74px] max-w-[140px] sm:max-w-[240px] md:max-w-[300px] w-auto object-contain bg-transparent p-0 border-0 shadow-none mix-blend-multiply scale-110 sm:scale-125 origin-left transition-all duration-200 pointer-events-none"
                   />
                   <span className={`font-black text-[#1A2025] tracking-wider pointer-events-none ${
                     isCategoryMode
@@ -484,11 +500,11 @@ export default function Header({
                 </div>
               ) : (
                 <div className="flex items-center gap-2 sm:gap-3 pointer-events-none">
-                  <div className="w-11 h-11 sm:w-14 sm:h-14 text-xl sm:text-3xl rounded-xl bg-milito-green flex items-center justify-center font-black text-[#1A2025] leading-none shadow-[0_3px_10px_rgba(0,177,79,0.2)]">
+                  <div className="w-10 h-10 sm:w-13 sm:h-13 text-lg sm:text-2xl rounded-xl bg-milito-green flex items-center justify-center font-black text-[#1A2025] leading-none shadow-[0_3px_10px_rgba(0,177,79,0.2)]">
                     M
                   </div>
                   <div className="flex flex-col">
-                    <span className="font-black text-[#1A2025] tracking-wider leading-tight text-base sm:text-xl md:text-2xl">
+                    <span className="font-black text-[#1A2025] tracking-wider leading-tight text-sm sm:text-xl md:text-2xl">
                       MILITO <span className="text-milito-green">{isVehicleExperience ? "AUTO" : "TECH"}</span>
                     </span>
                     <span className="text-[8px] sm:text-[10px] tracking-[0.2em] uppercase text-gray-500 font-bold -mt-0.5">
@@ -499,12 +515,12 @@ export default function Header({
               )}
             </div>
 
-            {/* Prominent Search Bar (Between Logo and Hamburger/Menu Controls) - Hidden inside Category space, Store page, and Vehicles page (which has its own sticky search bar) */}
+            {/* Prominent Search Bar - Visible on Homepage & general views */}
             {!isCategoryMode && activePage !== "store" && activePage !== "vehicles" && (
-              <div className="flex-1 max-w-xs sm:max-w-md md:max-w-lg lg:max-w-xl mx-1 sm:mx-3 relative min-w-0" ref={searchContainerRef}>
+              <div className="flex-1 max-w-md md:max-w-lg lg:max-w-xl mx-1 sm:mx-3 relative min-w-0" ref={searchContainerRef}>
                 <form onSubmit={handleSearchSubmit} className="relative w-full">
                   <div className="relative flex items-center group">
-                    <Search className="absolute left-2.5 sm:left-3.5 w-3.5 sm:w-4 h-3.5 sm:h-4 text-gray-400 pointer-events-none transition-colors group-focus-within:text-milito-green" />
+                    <Search className="absolute left-3 sm:left-3.5 w-3.5 sm:w-4 h-3.5 sm:h-4 text-gray-400 pointer-events-none transition-colors group-focus-within:text-milito-green" />
                     <input
                       ref={searchInputRef}
                       type="text"
@@ -514,8 +530,8 @@ export default function Header({
                         setIsSearchOpen(true);
                       }}
                       onFocus={() => setIsSearchOpen(true)}
-                      placeholder="Search phones, iPads, smartwatches..."
-                      aria-label="Search catalogue"
+                      placeholder="Search phones, tablets, laptops, cars..."
+                      aria-label="Search MILITO catalog"
                       className="w-full pl-8 sm:pl-10 pr-7 sm:pr-8 py-1.5 sm:py-2 text-xs sm:text-sm bg-gray-100/90 hover:bg-gray-100 focus:bg-white text-gray-900 placeholder-gray-400 rounded-full border border-gray-200/90 focus:outline-none focus:border-milito-green focus:ring-2 focus:ring-milito-green/30 transition-all duration-200 shadow-inner"
                     />
                     {searchQuery ? (
@@ -536,8 +552,7 @@ export default function Header({
 
                 {/* Instant Search Results / Recommendations Dropdown */}
                 {isSearchOpen && (
-                  <div className="fixed top-17 left-2 right-2 sm:absolute sm:top-full sm:left-0 sm:right-0 mt-1.5 sm:mt-2 bg-white rounded-2xl shadow-2xl border border-gray-200/90 overflow-hidden z-50 max-h-[70vh] sm:max-h-[60vh] flex flex-col animate-scaleUp">
-                    
+                  <div className="fixed top-16 left-2 right-2 sm:absolute sm:top-full sm:left-0 sm:right-0 mt-1.5 sm:mt-2 bg-white rounded-2xl shadow-2xl border border-gray-200/90 overflow-hidden z-50 max-h-[70vh] sm:max-h-[60vh] flex flex-col animate-scaleUp">
                     {/* Results Header */}
                     {searchQuery.trim().length > 0 ? (
                       <div className="p-3 bg-gray-50 border-b border-gray-150 flex items-center justify-between text-xs">
@@ -551,7 +566,7 @@ export default function Header({
                     ) : (
                       <div className="p-3 bg-gray-50 border-b border-gray-150 text-xs">
                         <span className="font-extrabold text-gray-700 uppercase tracking-wider text-[10px]">
-                          Popular Device Searches
+                          Popular Searches
                         </span>
                       </div>
                     )}
@@ -561,7 +576,7 @@ export default function Header({
                       {searchQuery.trim().length === 0 ? (
                         <div className="p-3.5 space-y-3">
                           <div className="flex flex-wrap gap-1.5">
-                            {["iPhone 15 Pro", "Samsung S24", "iPad Pro", "Google Pixel", "Apple Watch", "Grade A++"].map((tag) => (
+                            {["iPhone 15", "Samsung S24", "iPad Pro", "Google Pixel", "Toyota Camry", "Mercedes-Benz"].map((tag) => (
                               <button
                                 key={tag}
                                 type="button"
@@ -573,7 +588,7 @@ export default function Header({
                             ))}
                           </div>
                           <p className="text-[11px] text-gray-400 italic">
-                            Search by brand, model, storage, condition, or price (e.g. "under 500k").
+                            Search gadgets or vehicles by brand, model, storage, or category.
                           </p>
                         </div>
                       ) : searchResults.length > 0 ? (
@@ -610,7 +625,7 @@ export default function Header({
                                     </span>
                                   ) : (
                                     <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded bg-gray-100 text-gray-700 border border-gray-250">
-                                      {product.condition || "Phone"}
+                                      {product.condition || "Gadget"}
                                     </span>
                                   )}
                                 </div>
@@ -621,26 +636,17 @@ export default function Header({
                                 </p>
                               </div>
 
-                              <div className="text-right flex-shrink-0">
-                                <div className="text-xs sm:text-sm font-extrabold text-milito-green font-mono">
-                                  {formatPrice(product.price)}
-                                </div>
-                                <span className={`text-[9px] font-bold ${
-                                  product.availability === "Sold Out" ? "text-red-500" : "text-emerald-700"
-                                }`}>
-                                  {product.availability || "In Stock"}
-                                </span>
-                              </div>
+                              <ArrowRight className="w-4 h-4 text-gray-400 flex-shrink-0" />
                             </div>
                           );
                         })
                       ) : (
                         <div className="p-6 text-center">
                           <p className="text-xs font-semibold text-gray-700">
-                            No matching devices for "{searchQuery}"
+                            No matching items for "{searchQuery}"
                           </p>
                           <p className="text-[11px] text-gray-500 mt-1">
-                            Try searching by model name like "iPhone 14", "Galaxy S23", or "iPad Pro".
+                            Try searching for "iPhone", "Samsung", "iPad", "Toyota Camry", or "BMW".
                           </p>
                         </div>
                       )}
@@ -659,44 +665,24 @@ export default function Header({
                         </button>
                       </div>
                     )}
-
                   </div>
                 )}
               </div>
             )}
 
-            {/* Category Mode: Shows ONLY MILITO logo + Easy Buy icon + Hamburger/menu */}
-            {isCategoryMode ? (
-              <div className="flex items-center space-x-2 sm:space-x-3 flex-shrink-0">
-                {/* Easy Buy Button */}
-                <button
-                  onClick={() => handleNavClick("easy-buy", "easy-buy")}
-                  className="relative p-2 sm:p-2.5 rounded-full bg-gray-100 hover:bg-gray-200 hover:text-gray-900 transition-all border border-gray-200 cursor-pointer text-gray-850"
-                  title="Easy Buy"
-                  aria-label="Easy Buy"
-                >
-                  <CreditCard className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-current" />
-                </button>
-
-                {/* Hamburger/Menu Toggle */}
-                <button
-                  onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                  className="p-2 sm:p-2.5 text-gray-700 hover:text-black rounded-xl hover:bg-gray-100 transition-colors cursor-pointer border border-gray-200/80"
-                  aria-label="Toggle Navigation Menu"
-                >
-                  {isMobileMenuOpen ? <X className="w-5 h-5 sm:w-6 sm:h-6" /> : <Menu className="w-5 h-5 sm:w-6 sm:h-6" />}
-                </button>
-              </div>
-            ) : (
-              <>
-                {/* Desktop Navigation Links */}
-                <nav className="hidden lg:flex items-center space-x-1 xl:space-x-2">
+            {/* Right Controls: Navigation Links (Desktop) + Notification + Cart + Account + Menu */}
+            <div className="flex items-center space-x-1.5 sm:space-x-2.5 flex-shrink-0" ref={notificationsRef}>
+              {!isCategoryMode && (
+                /* Desktop Navigation Links */
+                <nav className="hidden lg:flex items-center space-x-1 xl:space-x-2 mr-1">
                   {navLinks.map((link) => {
-                    const isCurrentActive = 
-                      link.page === "store" 
+                    const isCurrentActive =
+                      link.page === "store"
                         ? activePage === "store"
                         : link.page === "gadgets" && link.sectionId === "hero"
-                        ? activePage === "gadgets"
+                        ? activePage === "gadgets" || activePage === "gateway"
+                        : link.page === "vehicles"
+                        ? activePage === "vehicles"
                         : link.page === "swap-deals"
                         ? activePage === "swap-deals"
                         : link.page === "easy-buy"
@@ -718,74 +704,160 @@ export default function Header({
                     );
                   })}
                 </nav>
+              )}
 
-                {/* Desktop Icons Area */}
-                <div className="hidden md:flex items-center space-x-3">
-                  {isLoggedIn ? (
-                    <div className="flex items-center gap-2">
-                      <div className="flex items-center gap-1.5 bg-gray-100 px-3 py-1.5 rounded-full border border-gray-200">
-                        <div className="w-2 h-2 rounded-full bg-milito-green"></div>
-                        <span className="text-xs text-gray-700 font-semibold">{userName}</span>
+              {/* Notification Button (Mobile & Desktop) */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsNotificationsOpen((prev) => !prev);
+                    setHasUnreadNotifications(false);
+                  }}
+                  className="relative p-1.5 sm:p-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-850 border border-gray-200 transition-all cursor-pointer"
+                  title="Notifications & Updates"
+                  aria-label="Notifications"
+                >
+                  <Bell className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-current" />
+                  {hasUnreadNotifications && (
+                    <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#00B14F] ring-2 ring-white" />
+                  )}
+                </button>
+
+                {/* Notifications Dropdown Panel */}
+                {isNotificationsOpen && (
+                  <div className="fixed top-16 right-2 left-2 sm:absolute sm:top-full sm:right-0 sm:left-auto sm:w-80 mt-2 bg-white rounded-2xl shadow-2xl border border-gray-200/90 overflow-hidden z-50 animate-scaleUp">
+                    <div className="px-4 py-3 bg-[#1A2025] text-white flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Bell className="w-4 h-4 text-[#00B14F]" />
+                        <span className="text-xs font-black uppercase tracking-wider">MILITO Updates</span>
                       </div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#00B14F]/20 text-[#00B14F]">
+                        Live Hub
+                      </span>
+                    </div>
+                    <div className="divide-y divide-gray-100 max-h-80 overflow-y-auto">
                       <button
-                        onClick={handleLogout}
-                        className="p-2 text-gray-500 hover:text-red-500 transition-colors cursor-pointer"
-                        title="Sign Out"
+                        type="button"
+                        onClick={() => {
+                          setIsNotificationsOpen(false);
+                          handleNavClick("store", "store");
+                        }}
+                        className="w-full text-left p-3.5 hover:bg-gray-50 flex items-start gap-3 transition-colors cursor-pointer"
                       >
-                        <LogOut className="w-4 h-4" />
+                        <div className="w-8 h-8 rounded-xl bg-[#00B14F]/15 text-[#00B14F] flex items-center justify-center flex-shrink-0 mt-0.5">
+                          <Sparkles className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-extrabold text-[#1A2025]">New Gadget Arrivals</p>
+                          <p className="text-[11px] text-gray-500 mt-0.5">
+                            Verified iPhone, Samsung Galaxy, iPads & laptops ready for nationwide dispatch.
+                          </p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsNotificationsOpen(false);
+                          handleNavClick("trade-in", "swap-deals");
+                        }}
+                        className="w-full text-left p-3.5 hover:bg-gray-50 flex items-start gap-3 transition-colors cursor-pointer"
+                      >
+                        <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 flex items-center justify-center flex-shrink-0 mt-0.5">
+                          <RefreshCw className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-extrabold text-[#1A2025]">Swap Phone Promotions</p>
+                          <p className="text-[11px] text-gray-500 mt-0.5">
+                            Get instant trade-in valuation towards your next smartphone upgrade.
+                          </p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsNotificationsOpen(false);
+                          handleNavClick("easy-buy", "easy-buy");
+                        }}
+                        className="w-full text-left p-3.5 hover:bg-gray-50 flex items-start gap-3 transition-colors cursor-pointer"
+                      >
+                        <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center flex-shrink-0 mt-0.5">
+                          <Zap className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-extrabold text-[#1A2025]">EasyBuy Flexible Financing</p>
+                          <p className="text-[11px] text-gray-500 mt-0.5">
+                            Start with 30% or 50% deposit and spread your balance over 4, 8, or 12 weeks.
+                          </p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsNotificationsOpen(false);
+                          onOpenTracker();
+                        }}
+                        className="w-full text-left p-3.5 hover:bg-gray-50 flex items-start gap-3 transition-colors cursor-pointer"
+                      >
+                        <div className="w-8 h-8 rounded-xl bg-blue-500/15 text-blue-600 flex items-center justify-center flex-shrink-0 mt-0.5">
+                          <Package className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-extrabold text-[#1A2025]">Track Orders & Vehicle Deposits</p>
+                          <p className="text-[11px] text-gray-500 mt-0.5">
+                            Check real-time parcel shipping or automobile deposit verification status.
+                          </p>
+                        </div>
                       </button>
                     </div>
-                  ) : (
-                    <button
-                      onClick={() => {
-                        setAuthMode("login");
-                        setIsLoginModalOpen(true);
-                      }}
-                      className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-full bg-gray-100 hover:bg-gray-200 hover:text-gray-900 transition-all border border-gray-200 cursor-pointer text-gray-800"
-                    >
-                      <User className="w-3.5 h-3.5" />
-                      Login
-                    </button>
-                  )}
+                  </div>
+                )}
+              </div>
 
-                  {/* Easy Buy Button (Gadget experience only) */}
-                  {!isVehicleExperience && (
-                    <button
-                      onClick={() => handleNavClick("easy-buy", "easy-buy")}
-                      className="relative p-2 rounded-full bg-gray-100 hover:bg-gray-200 hover:text-gray-900 transition-all border border-gray-200 cursor-pointer text-gray-850"
-                      title="Easy Buy"
-                      aria-label="Easy Buy"
-                    >
-                      <CreditCard className="w-4.5 h-4.5 text-current" />
-                    </button>
-                  )}
-                </div>
+              {/* Cart Button (Mobile & Desktop) */}
+              <button
+                type="button"
+                onClick={() => setIsCartOpen(true)}
+                className="relative p-1.5 sm:p-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-850 border border-gray-200 transition-all cursor-pointer"
+                title="Shopping Cart"
+                aria-label="Shopping Cart"
+              >
+                <ShoppingCart className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-current" />
+                {cartItemCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#00B14F] text-[#1A2025] text-[9px] sm:text-[10px] font-black flex items-center justify-center border border-white">
+                    {cartItemCount}
+                  </span>
+                )}
+              </button>
 
-                {/* Mobile Controls: Easy Buy + Hamburger/Menu */}
-                <div className="flex md:hidden items-center space-x-1.5 sm:space-x-2 flex-shrink-0">
-                  {/* Mobile Easy Buy (Gadget experience only) */}
-                  {!isVehicleExperience && (
-                    <button
-                      onClick={() => handleNavClick("easy-buy", "easy-buy")}
-                      className="relative p-1.5 sm:p-2 rounded-full bg-gray-100 text-gray-850 border border-gray-200 cursor-pointer"
-                      title="Easy Buy"
-                      aria-label="Easy Buy"
-                    >
-                      <CreditCard className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
-                    </button>
-                  )}
+              {/* Desktop Account Button */}
+              <div className="hidden md:flex items-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode("login");
+                    setIsLoginModalOpen(true);
+                  }}
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-full bg-gray-100 hover:bg-gray-200 hover:text-gray-900 transition-all border border-gray-200 cursor-pointer text-gray-800"
+                >
+                  <User className="w-3.5 h-3.5 text-[#00B14F]" />
+                  <span>{isLoggedIn ? userName : "Account"}</span>
+                </button>
+              </div>
 
-                  {/* Existing Hamburger/Menu Toggle */}
-                  <button
-                    onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                    className="p-1.5 sm:p-2 text-gray-700 hover:text-black rounded-lg hover:bg-gray-100 transition-colors cursor-pointer"
-                    aria-label="Toggle Navigation Menu"
-                  >
-                    {isMobileMenuOpen ? <X className="w-5 h-5 sm:w-6 sm:h-6" /> : <Menu className="w-5 h-5 sm:w-6 sm:h-6" />}
-                  </button>
-                </div>
-              </>
-            )}
+              {/* Mobile Hamburger/Menu Toggle */}
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                className="md:hidden p-1.5 sm:p-2 text-gray-700 hover:text-black rounded-lg hover:bg-gray-100 transition-colors cursor-pointer"
+                aria-label="Toggle Navigation Menu"
+              >
+                {isMobileMenuOpen ? <X className="w-5 h-5 sm:w-6 sm:h-6" /> : <Menu className="w-5 h-5 sm:w-6 sm:h-6" />}
+              </button>
+            </div>
 
           </div>
         </div>
@@ -793,15 +865,6 @@ export default function Header({
         {/* Mobile menu panel */}
         {isMobileMenuOpen && (
           <div className="md:hidden border-t border-gray-100 bg-white py-4 px-6 space-y-4 animate-fadeIn shadow-lg">
-            {branding.logoUrl && (
-              <div className="flex items-center gap-3 pb-3 border-b border-gray-100">
-                <img
-                  src={branding.logoUrl}
-                  alt="MILITO TECH HOME Logo"
-                  className="h-12 sm:h-14 max-w-[220px] object-contain mix-blend-multiply bg-transparent p-0 border-0 shadow-none"
-                />
-              </div>
-            )}
             <div className="flex flex-col space-y-2.5 font-semibold text-base">
               {navLinks.map((link) => {
                 const isCurrentActive = 
@@ -1121,96 +1184,286 @@ export default function Header({
         </div>
       )}
 
-      {/* Login / Auth Modal */}
+      {/* Customer Account Hub Modal: Profile, Orders, Swap Requests & EasyBuy Activity */}
       {isLoginModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-md w-full border border-gray-250 overflow-hidden shadow-2xl animate-scaleUp">
-            <div className="px-6 py-6 border-b border-gray-200 flex justify-between items-center bg-gray-50">
-              <h3 className="text-lg font-bold text-gray-950 font-sans">
-                {authMode === "login" ? "Welcome Back" : "Create Brand Account"}
-              </h3>
-              <button 
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-white rounded-3xl max-w-lg w-full border border-gray-200 overflow-hidden shadow-2xl animate-scaleUp max-h-[90vh] flex flex-col">
+            {/* Header */}
+            <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-gray-200 flex justify-between items-center bg-[#1A2025] text-white">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#00B14F] text-[#1A2025] flex items-center justify-center font-black">
+                  <User className="w-5 h-5 stroke-[2.3]" />
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-black text-white leading-tight">
+                    MILITO Customer Account
+                  </h3>
+                  <p className="text-[11px] text-gray-400">
+                    Profile, Orders, Swap Requests & EasyBuy Activity
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
                 onClick={() => setIsLoginModalOpen(false)}
-                className="w-6 h-6 rounded flex items-center justify-center bg-gray-100 text-gray-500 hover:text-black hover:bg-gray-200 transition cursor-pointer font-bold"
+                className="w-8 h-8 rounded-full flex items-center justify-center bg-white/10 text-gray-300 hover:text-white hover:bg-white/20 transition cursor-pointer font-bold"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleAuthSubmit} className="p-6 space-y-4">
-              {errorMessage && (
-                <div className="p-3 rounded-lg bg-red-100 border border-red-200 text-xs text-red-700 font-semibold leading-relaxed">
-                  {errorMessage}
+            {/* 4 Account Service Navigation Tabs */}
+            <div className="grid grid-cols-4 bg-gray-100 p-1.5 gap-1 border-b border-gray-200">
+              {[
+                { id: "profile" as const, label: "Profile", icon: User },
+                { id: "orders" as const, label: "Orders", icon: Package },
+                { id: "swaps" as const, label: "Swaps", icon: RefreshCw },
+                { id: "easybuy" as const, label: "EasyBuy", icon: Zap },
+              ].map((t) => {
+                const TabIcon = t.icon;
+                const active = accountTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setAccountTab(t.id)}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-[11px] sm:text-xs font-extrabold transition-all cursor-pointer ${
+                      active
+                        ? "bg-white text-[#1A2025] shadow-xs border border-gray-200/80"
+                        : "text-gray-600 hover:text-[#1A2025]"
+                    }`}
+                  >
+                    <TabIcon className={`w-3.5 h-3.5 ${active ? "text-[#00B14F]" : "text-gray-500"}`} />
+                    <span>{t.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Tab Content Body */}
+            <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4">
+              {accountTab === "profile" && (
+                <>
+                  {isLoggedIn ? (
+                    <div className="space-y-4">
+                      <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 flex items-center justify-between">
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-[#00B14F]">
+                            Active Customer Profile
+                          </span>
+                          <h4 className="text-base font-black text-[#1A2025] mt-0.5">{userName}</h4>
+                          <p className="text-xs text-gray-500">{userEmail}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleLogout}
+                          className="px-3 py-1.5 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <LogOut className="w-3.5 h-3.5" />
+                          <span>Sign Out</span>
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setAccountTab("orders")}
+                          className="p-3 rounded-2xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-left cursor-pointer transition"
+                        >
+                          <Package className="w-4 h-4 text-[#00B14F] mb-1.5" />
+                          <span className="text-xs font-black text-[#1A2025] block">My Orders</span>
+                          <span className="text-[10px] text-gray-500">Track delivery</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAccountTab("swaps")}
+                          className="p-3 rounded-2xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-left cursor-pointer transition"
+                        >
+                          <RefreshCw className="w-4 h-4 text-[#00B14F] mb-1.5" />
+                          <span className="text-xs font-black text-[#1A2025] block">Swap Phone</span>
+                          <span className="text-[10px] text-gray-500">Trade-in status</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAccountTab("easybuy")}
+                          className="p-3 rounded-2xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-left cursor-pointer transition"
+                        >
+                          <Zap className="w-4 h-4 text-[#00B14F] mb-1.5" />
+                          <span className="text-xs font-black text-[#1A2025] block">EasyBuy</span>
+                          <span className="text-[10px] text-gray-500">Weekly plans</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleAuthSubmit} className="space-y-3.5">
+                      {errorMessage && (
+                        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">
+                          {errorMessage}
+                        </div>
+                      )}
+
+                      {authMode === "signup" && (
+                        <div>
+                          <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">
+                            Full Name
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={inputName}
+                            onChange={(e) => setInputName(e.target.value)}
+                            placeholder="e.g. Samuel Alao"
+                            className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-white border border-gray-300 focus:outline-none focus:border-milito-green text-gray-900"
+                          />
+                        </div>
+                      )}
+
+                      <div>
+                        <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">
+                          Email Address
+                        </label>
+                        <input
+                          type="email"
+                          required
+                          value={inputEmail}
+                          onChange={(e) => setInputEmail(e.target.value)}
+                          placeholder="name@gmail.com"
+                          className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-white border border-gray-300 focus:outline-none focus:border-milito-green text-gray-900"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">
+                          Password
+                        </label>
+                        <input
+                          type="password"
+                          required
+                          value={inputPassword}
+                          onChange={(e) => setInputPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-white border border-gray-300 focus:outline-none focus:border-milito-green text-gray-900"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="w-full py-3 rounded-xl bg-[#00B14F] text-[#1A2025] font-black shadow-md hover:brightness-105 transition text-xs sm:text-sm cursor-pointer uppercase tracking-wider"
+                      >
+                        {authMode === "login" ? "Sign In to Account" : "Create Customer Account"}
+                      </button>
+
+                      <div className="text-center pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthMode(authMode === "login" ? "signup" : "login");
+                            setErrorMessage("");
+                          }}
+                          className="text-xs text-gray-600 hover:text-[#00B14F] transition font-bold cursor-pointer"
+                        >
+                          {authMode === "login"
+                            ? "New to MILITO? Create a Customer Account"
+                            : "Already have an account? Sign In"}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </>
+              )}
+
+              {accountTab === "orders" && (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-2">
+                    <div className="flex items-center gap-2 text-[#1A2025] font-black text-sm">
+                      <Package className="w-4.5 h-4.5 text-[#00B14F]" />
+                      <span>Gadget Orders & Vehicle Deposits</span>
+                    </div>
+                    <p className="text-xs text-gray-600 leading-relaxed">
+                      Track your active gadget deliveries or check automobile deposit verification and balance payment progress using your order reference code.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsLoginModalOpen(false);
+                        onOpenTracker();
+                      }}
+                      className="w-full mt-2 py-3 px-4 rounded-xl bg-[#1A2025] hover:bg-black text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <span>Open Order & Deposit Tracker</span>
+                      <ArrowRight className="w-4 h-4 text-[#00B14F]" />
+                    </button>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-white border border-gray-200 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-black text-[#1A2025] block">
+                        Active Shopping Cart ({cartItemCount} {cartItemCount === 1 ? "item" : "items"})
+                      </span>
+                      <span className="text-[11px] text-gray-500">
+                        {cartItemCount > 0 ? `Subtotal: ${formatPrice(cartTotal)}` : "No items currently in cart"}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsLoginModalOpen(false);
+                        setIsCartOpen(true);
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-[#00B14F]/15 text-[#00B14F] font-extrabold text-xs cursor-pointer"
+                    >
+                      View Cart
+                    </button>
+                  </div>
                 </div>
               )}
 
-              {authMode === "signup" && (
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1.5">
-                    Full Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={inputName}
-                    onChange={(e) => setInputName(e.target.value)}
-                    placeholder="e.g. Samuel Alao"
-                    className="w-full px-4 py-2.5 text-sm rounded-lg bg-white border border-gray-300 focus:outline-none focus:border-milito-green text-gray-900 transition placeholder-gray-400"
-                  />
+              {accountTab === "swaps" && (
+                <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-3">
+                  <div className="flex items-center gap-2 text-[#1A2025] font-black text-sm">
+                    <RefreshCw className="w-4.5 h-4.5 text-[#00B14F]" />
+                    <span>Phone Swap & Trade-In Requests</span>
+                  </div>
+                  <p className="text-xs text-gray-600 leading-relaxed">
+                    Evaluate your current device condition, battery health, and storage to receive an instant upgrade credit toward any verified MILITO smartphone.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsLoginModalOpen(false);
+                      handleNavClick("trade-in", "swap-deals");
+                    }}
+                    className="w-full py-3 px-4 rounded-xl bg-[#00B14F] text-[#1A2025] text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                  >
+                    <span>Start or Resume Phone Swap</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1.5">
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={inputEmail}
-                  onChange={(e) => setInputEmail(e.target.value)}
-                  placeholder="name@gmail.com"
-                  className="w-full px-4 py-2.5 text-sm rounded-lg bg-white border border-gray-300 focus:outline-none focus:border-milito-green text-gray-900 transition placeholder-gray-400"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1.5">
-                  Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={inputPassword}
-                  onChange={(e) => setInputPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full px-4 py-2.5 text-sm rounded-lg bg-white border border-gray-300 focus:outline-none focus:border-milito-green text-gray-900 transition placeholder-gray-400"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-3.5 rounded-xl bg-milito-green text-black font-extrabold shadow-lg hover:bg-opacity-90 active:scale-98 transition duration-200 mt-2 text-sm cursor-pointer uppercase tracking-wider"
-              >
-                {authMode === "login" ? "Login Securely" : "Register with MILITO"}
-              </button>
-
-              <div className="text-center pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthMode(authMode === "login" ? "signup" : "login");
-                    setErrorMessage("");
-                  }}
-                  className="text-xs text-gray-550 hover:text-milito-green transition font-medium cursor-pointer"
-                >
-                  {authMode === "login" 
-                    ? "New to MILITO TECH HOME? Create an Account" 
-                    : "Already have an account? Log In"
-                  }
-                </button>
-              </div>
-            </form>
+              {accountTab === "easybuy" && (
+                <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-3">
+                  <div className="flex items-center gap-2 text-[#1A2025] font-black text-sm">
+                    <Zap className="w-4.5 h-4.5 text-[#00B14F]" />
+                    <span>EasyBuy Weekly Financing Activity</span>
+                  </div>
+                  <p className="text-xs text-gray-600 leading-relaxed">
+                    Pay a 30% or 50% initial deposit and spread your remaining balance across 4, 8, or 12 weeks with transparent weekly schedules and zero hidden fees.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsLoginModalOpen(false);
+                      handleNavClick("easy-buy", "easy-buy");
+                    }}
+                    className="w-full py-3 px-4 rounded-xl bg-[#00B14F] text-[#1A2025] text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                  >
+                    <span>Open EasyBuy Calculator & Plan</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

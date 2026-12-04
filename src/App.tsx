@@ -7,7 +7,8 @@ import Header from "./components/Header";
 import HomepageProductTeaser from "./components/HomepageProductTeaser";
 import VehicleShowcaseBanner from "./components/VehicleShowcaseBanner";
 import Footer from "./components/Footer";
-import MobileBottomNav from "./components/MobileBottomNav";
+import MobileBottomNav, { MobileNavTab } from "./components/MobileBottomNav";
+import DiscoveryHomepage from "./components/DiscoveryHomepage";
 import type { SiteConfig } from "./components/CustomizerDashboard";
 import type { CategoryKey } from "./components/CategoryShoppingPage";
 import { generateProductShareUrl, findProductBySlugOrId } from "./utils/productUrl";
@@ -617,12 +618,12 @@ export default function App() {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
 
-  // Active tab for mobile bottom navigation
-  const mobileActiveTab = useMemo<"home" | "shop" | "swap" | "easy-buy" | "cart" | "profile">(() => {
-    if (isLoginModalOpen) return "profile";
+  // Active tab for mobile bottom navigation (Home, Shop, EasyBuy, Cars, Account)
+  const mobileActiveTab = useMemo<MobileNavTab>(() => {
+    if (isLoginModalOpen) return "account";
     if (activePage === "easy-buy") return "easy-buy";
+    if (activePage === "vehicles") return "cars";
     if (activeCategory || activePage === "store") return "shop";
-    if (activePage === "swap-deals") return "swap";
     return "home";
   }, [isLoginModalOpen, activeCategory, activePage]);
 
@@ -895,12 +896,40 @@ export default function App() {
     if (typeof customQuery === "string") {
       setSearchQuery(customQuery);
       setStoreInitialSearch(customQuery);
+      setStoreInitialBrand("All");
       try {
+        sessionStorage.setItem("milito_store_category", "All");
         sessionStorage.setItem("milito_store_search", customQuery);
       } catch (e) {}
     }
     handleNavigatePage("store");
   };
+
+  const handleNavigateShopCategory = useCallback(
+    (category: string, search = "") => {
+      setActiveCategory(null);
+      setStoreInitialBrand(category);
+      setStoreInitialSearch(search);
+      try {
+        sessionStorage.setItem("milito_store_category", category);
+        sessionStorage.setItem("milito_store_search", search);
+      } catch (e) {}
+      handleNavigatePage("store");
+    },
+    [handleNavigatePage]
+  );
+
+  const handleNavigateCarsCollection = useCallback(
+    (make: string, modelSearch = "") => {
+      setActiveCategory(null);
+      try {
+        sessionStorage.setItem("milito_vehicle_make", make);
+        sessionStorage.setItem("milito_vehicle_search", modelSearch);
+      } catch (e) {}
+      handleNavigatePage("vehicles", "vehicles-catalog");
+    },
+    [handleNavigatePage]
+  );
 
   // Filter computation for Phones - Memoized for high performance
   const filteredProducts = useMemo(() => {
@@ -995,7 +1024,7 @@ export default function App() {
     return FAQS.filter((faq) => faq.category !== "Imports");
   }, []);
 
-  const isInitialGatewayView = !publicProductRoute && !activeCategory && activePage === "gateway";
+  const isInitialGatewayView = false;
 
   // Horizontal Gateway Carousel state (0 = Shop Gadgets, 1 = Explore Cars) — user swipe left or right
   const [gatewaySlideIndex, setGatewaySlideIndex] = useState<0 | 1>(0);
@@ -1289,11 +1318,7 @@ export default function App() {
   );
 
   return (
-    <div
-      className={`min-h-screen bg-white text-gray-950 selection:bg-milito-green selection:text-[#1A2025] w-full max-w-full overflow-x-clip ${
-        isInitialGatewayView || activePage === "vehicles" ? "pb-0" : "pb-20 md:pb-0"
-      }`}
-    >
+    <div className="min-h-screen bg-white text-gray-950 selection:bg-milito-green selection:text-[#1A2025] w-full max-w-full overflow-x-clip pb-20 md:pb-0">
       {/* 1. Header Navigation Component (Hidden on the initial two-option Gateway) */}
       {!isInitialGatewayView && (
         <Header
@@ -1372,75 +1397,15 @@ export default function App() {
             }}
             onOpenCart={() => setIsCartOpen(true)}
           />
-        ) : activePage === "gateway" ? (
-          /* INITIAL TWO-OPTION HORIZONTAL GATEWAY CAROUSEL: Side-by-side slides swiped left or right by the user */
-          <main
-            className="relative w-full min-h-screen overflow-hidden bg-[#070A10] select-none touch-pan-y cursor-grab active:cursor-grabbing"
-            onTouchStart={(e) => {
-              if (e.touches && e.touches[0]) {
-                handleGatewayDragStart(e.touches[0].clientX, e.touches[0].clientY);
-              }
-            }}
-            onTouchMove={(e) => {
-              if (e.touches && e.touches[0]) {
-                handleGatewayDragMove(e.touches[0].clientX, e.touches[0].clientY);
-              }
-            }}
-            onTouchEnd={handleGatewayDragEnd}
-            onTouchCancel={handleGatewayDragEnd}
-            onMouseDown={(e) => {
-              if ((e.target as HTMLElement).closest("button, a")) return;
-              handleGatewayDragStart(e.clientX, e.clientY);
-            }}
-            onMouseMove={(e) => {
-              handleGatewayDragMove(e.clientX, e.clientY);
-            }}
-            onMouseUp={handleGatewayDragEnd}
-            onMouseLeave={handleGatewayDragEnd}
-            onWheel={(e) => {
-              if (Math.abs(e.deltaX) > 30 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-                const now = Date.now();
-                if (now - gatewayWheelCooldownRef.current > 500) {
-                  gatewayWheelCooldownRef.current = now;
-                  setGatewaySlideIndex((prev) => (prev === 0 ? 1 : 0));
-                }
-              }
-            }}
-          >
-            {/* Horizontal Flex Track containing the two Hero Carousels side-by-side */}
-            <div
-              className={`flex flex-row w-full min-h-screen items-stretch will-change-transform ${
-                isGatewayDragging ? "transition-none" : "transition-transform duration-250 ease-out"
-              }`}
-              style={{
-                transform: `translate3d(calc(-${gatewaySlideIndex * 100}% + ${gatewayDragOffset}px), 0, 0)`,
-              }}
-            >
-              {/* Slide 1: Shop Gadgets Hero Carousel */}
-              <div className="w-full min-w-full min-h-screen flex-shrink-0 flex flex-col">
-                {renderGadgetHeroCarousel(true)}
-              </div>
-
-              {/* Slide 2: Explore Cars Hero Carousel */}
-              <div className="w-full min-w-full min-h-screen flex-shrink-0 flex flex-col">
-                <VehicleShowcaseBanner
-                  isGatewayMode={true}
-                  onExploreVehicles={() => handleNavigatePage("vehicles")}
-                  onOpenEstimator={() => handleNavigatePage("vehicles", "vehicle-import")}
-                  vehicleCount={vehicleProducts.length}
-                />
-              </div>
-            </div>
-          </main>
         ) : activePage === "vehicles" ? (
-          /* CAR-ONLY HOMEPAGE */
+          /* CAR-ONLY PAGE */
           <VehiclesPage
             vehicles={vehicleProducts}
             compareList={compareList}
             onToggleCompare={toggleCompare}
             onOpenDetails={handleOpenProductDetails}
             onQuickAdd={handleQuickAdd}
-            onBackToGadgets={() => handleNavigatePage("gateway")}
+            onBackToGadgets={() => handleNavigatePage("gadgets", "hero")}
             onScrollToSection={handleScrollToSection}
             onShareProduct={handleShareProduct}
           />
@@ -1453,16 +1418,21 @@ export default function App() {
           />
         ) : activePage === "easy-buy" ? (
           <EasyBuySection
-            onBack={() => handleNavigatePage("gadgets")}
+            products={phoneProducts}
+            onBack={() => handleNavigatePage("gadgets", "hero")}
+            onNavigateHome={() => handleNavigatePage("gadgets", "hero")}
             onExploreStore={() => {
-              setStoreInitialSearch("");
-              setStoreInitialBrand("All");
-              try {
-                sessionStorage.setItem("milito_store_category", "All");
-                sessionStorage.setItem("milito_store_search", "");
-              } catch (e) {}
-              handleNavigatePage("store");
+              handleNavigateShopCategory("All", "");
             }}
+            onNavigateCategory={(category) => {
+              handleNavigateShopCategory(category, "");
+            }}
+            onOpenAccount={() => {
+              setIsCartOpen(false);
+              setIsLoginModalOpen(true);
+            }}
+            onNavigateCars={() => handleNavigatePage("vehicles")}
+            onNavigateSwap={() => handleNavigatePage("swap-deals")}
           />
         ) : activePage === "store" ? (
           <StorePage
@@ -1474,157 +1444,64 @@ export default function App() {
             initialSearch={storeInitialSearch}
             initialBrand={storeInitialBrand}
             onShareProduct={handleShareProduct}
+            onOpenSwapDeals={() => handleNavigatePage("swap-deals")}
           />
         ) : (
-          /* GADGET-ONLY HOMEPAGE (Starts directly with Main Homepage sections — Hero Carousel is NOT repeated) */
-          <>
-            {/* Plain text link with clear arrow allowing the user to revisit the Main Carousel */}
-            <div id="hero" className="bg-white pt-5 pb-1 px-4 sm:px-6 lg:px-8">
-              <div className="max-w-7xl mx-auto">
-                <button
-                  type="button"
-                  onClick={() => handleNavigatePage("gateway")}
-                  className="inline-flex items-center gap-2 text-sm sm:text-base font-extrabold text-[#1A2025] hover:text-milito-green transition-colors cursor-pointer group bg-transparent border-0 p-0 shadow-none"
-                >
-                  <ArrowLeft className="w-5 h-5 text-milito-green stroke-[2.5] transition-transform group-hover:-translate-x-1" />
-                  <span>Back to Main Carousel</span>
-                </button>
-              </div>
-            </div>
-
-            {/* 2. HOMEPAGE PRODUCT TEASER: Visual Discovery Cards */}
-            <HomepageProductTeaser
-              isPrimaryHeading={true}
-              onExploreStore={() => {
-                setStoreInitialSearch("");
-                setStoreInitialBrand("All");
-                try {
-                  sessionStorage.setItem("milito_store_category", "All");
-                  sessionStorage.setItem("milito_store_search", "");
-                } catch (e) {}
-                handleNavigatePage("store");
-              }}
-              onSelectCategory={handleSelectDiscoveryCategory}
-            />
-
-            {/* 4. Premium Full-Bleed Swap Deals Section */}
-            <SwapDealsSection
-              onSwapClick={() => {
-                handleNavigatePage("swap-deals");
-              }}
-            />
-
-            {/* 5. Detailed 35-Point MILITO QC Section & Simulator */}
-            <MilitoQCSection />
-
-            {/* 6. Verified Nigeria Clients Testimonials & Customer Proof */}
-            <PublicTestimonialsSection
-              onExploreDevices={() => {
-                handleNavigatePage("store");
-              }}
-              onStartSwap={() => {
-                handleNavigatePage("swap-deals");
-              }}
-            />
-
-            {/* 7. Detailed Gadget FAQ Section accordion */}
-            <section className="py-24 bg-white border-b border-gray-100" id="faq">
-              <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="text-center max-w-2xl mx-auto mb-16">
-                  <span className="text-xs uppercase font-extrabold tracking-widest text-milito-green bg-milito-green/10 px-3.5 py-1.5 rounded-full inline-block mb-3 border border-milito-green/20">
-                    Clear Answers
-                  </span>
-                  <h2 className="text-3xl font-extrabold text-gray-900 tracking-tight">
-                    Frequently Asked Questions
-                  </h2>
-                  <p className="text-gray-600 mt-2 text-sm leading-relaxed">
-                    Find fast clarification on device ordering, 35-point quality grading, and nationwide delivery.
-                  </p>
-                </div>
-
-                {/* Accordions */}
-                <div className="space-y-4">
-                  {gadgetFaqs.map((faq, index) => {
-                    const isFaqOpen = openFaqIndex === index;
-                    return (
-                      <div
-                        key={faq.id}
-                        className="bg-gray-50 rounded-2xl border border-gray-200 overflow-hidden transition-all duration-300"
-                      >
-                        <button
-                          onClick={() => setOpenFaqIndex(isFaqOpen ? null : index)}
-                          className="w-full text-left p-6 flex justify-between items-center text-sm font-extrabold text-[#1A2025] cursor-pointer focus:outline-none"
-                        >
-                          <span>{faq.question}</span>
-                          <ChevronDown
-                            className={`w-4 h-4 text-milito-green transition-transform duration-300 ${
-                              isFaqOpen ? "rotate-180" : ""
-                            }`}
-                          />
-                        </button>
-                        {isFaqOpen && (
-                          <div className="px-6 pb-6 text-xs text-gray-600 leading-relaxed border-t border-gray-200 pt-3 animate-fadeIn">
-                            {faq.answer}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </section>
-
-            {/* 8. Final CTA: Ready for Your Next Device? */}
-            <FinalCtaSection
-              onExploreStore={() => handleScrollToSection("store-inventory")}
-              onStartSwap={() => handleNavigatePage("swap-deals")}
-            />
-          </>
+          /* MILITO Brand-Discovery & Service Hub Homepage */
+          <DiscoveryHomepage
+            products={config.products}
+            onNavigateShopCategory={handleNavigateShopCategory}
+            onNavigateCarsCollection={handleNavigateCarsCollection}
+            onNavigateEasyBuy={() => handleNavigatePage("easy-buy")}
+            onNavigateSwapDeals={() => handleNavigatePage("swap-deals")}
+            onOpenTracker={() => handleOpenTracker()}
+          />
         )}
       </Suspense>
 
-      {/* 9. Footer brand section details (Hidden on the initial two-option Gateway) */}
+      {/* 9. Footer brand section details */}
       {!isInitialGatewayView && (
         <Footer
           onScrollToSection={handleScrollToSection}
           onOpenTracker={handleOpenTracker}
           onOpenDashboard={handleOpenDashboard}
           experienceMode={activePage === "vehicles" ? "vehicles" : "gadgets"}
-          onNavigateGateway={() => handleNavigatePage("gateway")}
+          onNavigateGateway={() => handleNavigatePage("gadgets", "hero")}
         />
       )}
 
-      {/* Mobile Bottom Navigation Bar (Gadget experience only) */}
-      {!isInitialGatewayView && activePage !== "vehicles" && (
-        <MobileBottomNav
-          activeTab={mobileActiveTab}
-          cartCount={cart.reduce((sum, item) => sum + item.quantity, 0)}
-          onNavigateHome={() => {
-            setIsCartOpen(false);
-            setIsLoginModalOpen(false);
-            handleNavigatePage("gadgets", "hero");
-          }}
-          onNavigateShop={() => {
-            setIsCartOpen(false);
-            setIsLoginModalOpen(false);
-            handleNavigatePage("store");
-          }}
-          onNavigateSwap={() => {
-            setIsCartOpen(false);
-            setIsLoginModalOpen(false);
-            handleNavigatePage("swap-deals");
-          }}
-          onNavigateEasyBuy={() => {
-            setIsCartOpen(false);
-            setIsLoginModalOpen(false);
-            handleNavigatePage("easy-buy");
-          }}
-          onOpenProfile={() => {
-            setIsCartOpen(false);
-            setIsLoginModalOpen(true);
-          }}
-        />
-      )}
+      {/* Mobile Bottom Navigation Bar: Home, Shop, EasyBuy (centered highlight), Cars, Account */}
+      <MobileBottomNav
+        activeTab={mobileActiveTab}
+        onNavigateHome={() => {
+          setIsCartOpen(false);
+          setIsLoginModalOpen(false);
+          setActiveCategory(null);
+          handleNavigatePage("gadgets", "hero");
+        }}
+        onNavigateShop={() => {
+          setIsCartOpen(false);
+          setIsLoginModalOpen(false);
+          setActiveCategory(null);
+          handleNavigateShopCategory("All", "");
+        }}
+        onNavigateEasyBuy={() => {
+          setIsCartOpen(false);
+          setIsLoginModalOpen(false);
+          setActiveCategory(null);
+          handleNavigatePage("easy-buy");
+        }}
+        onNavigateCars={() => {
+          setIsCartOpen(false);
+          setIsLoginModalOpen(false);
+          setActiveCategory(null);
+          handleNavigatePage("vehicles");
+        }}
+        onOpenAccount={() => {
+          setIsCartOpen(false);
+          setIsLoginModalOpen(true);
+        }}
+      />
 
       {/* Float support chat utility (Hidden on initial two-option Gateway) */}
       {!isInitialGatewayView && (
